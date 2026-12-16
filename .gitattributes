@@ -1,0 +1,4 @@
+# 包内容按字节校验，统一文本换行可在不同系统重新打出相同的内容摘要。
+* text=auto eol=lf
+*.webp binary
+*.wasm binary

@@ -1,0 +1,215 @@
+{
+  "schema_version": "1.2",
+  "phase_labels": {
+    "setup": "选择玩法",
+    "pawn": "选择棋子",
+    "roll": "掷骰",
+    "end_turn": "回合经营",
+    "purchase": "购地",
+    "income_tax": "所得税",
+    "auction": "公开竞拍",
+    "debt": "筹款清偿",
+    "transfer": "接手抵押",
+    "desk": "银行业务",
+    "draft": "起草交易",
+    "reply": "确认交易",
+    "over": "终局结算"
+  },
+  "rules_guide": {
+    "title": "地产大亨 · 棋盘规则",
+    "sections": [
+      {
+        "heading": "开局与胜利",
+        "paragraphs": [
+          "2–8 人，每人 1500。双方或多人掷两骰比大小，同点重掷，点数最高者先选棋子并先行动。依座次轮转。经典局最后一位未破产者获胜。",
+          "短局先随机发给每人两张地契，并按棋盘价格付款。每块地建满三房即可升旅馆。第二位玩家破产或仅余一人时结算。约定轮数局同样先购两地，使用四房升级规则，在 8、16 或 32 个完整轮次后按资产计胜；并列共享胜利。"
+        ]
+      },
+      {
+        "heading": "移动与收租",
+        "paragraphs": [
+          "两骰点数相加前进；经过或到达起点领 200。双骰可再掷，同一回合连续第三次双骰直接入狱。探访和免费停车均无收入。",
+          "无主地产可按棋盘价购买，放弃后所有在场玩家均可竞拍，包括原本放弃者。银行自动收租。持有完整色组时，未抵押空地收双倍基础地租。铁路按持有铁路数和落点地契计费，公用事业按本次骰点的 4 或 10 倍计费。",
+          "所得税可选择缴 200 或全部资产的 10%，奢侈品税 100。百分比出现不足一元的部分向上取整。"
+        ]
+      },
+      {
+        "heading": "机会、公益金与监狱",
+        "paragraphs": [
+          "机会 46 张，公益金 68 张。翻开的牌结算后放回原堆底，出狱卡由持有人保留，使用后归还原堆。棋盘版存档中的重复牌均实际参与抽取。",
+          "第三次尝试出狱仍未掷出双骰，须付款 50，再按当次点数前进。每次尝试掷骰前均可提前付 50 或使用出狱卡；掷出双骰直接出狱并移动，当次双骰无额外一掷。出狱后通常正常领取工资，写明“下一次通过终点不获得工资”的公益金牌除外。服刑期间照常经营和收租。"
+        ]
+      },
+      {
+        "heading": "建造、抵押与交易",
+        "paragraphs": [
+          "集齐同色且整组未抵押时，按该地契价格在建筑最少的地段建造。售楼从建筑最多处开始，银行按每次实际建价的一半回购。经典局同组每地至少四房才可用四房换一间旅馆。",
+          "银行共 32 栋房屋、12 间旅馆。最后一件建筑遇到多个有资格的买家时公开竞拍。拆旅馆须银行有足够房屋找回，也可整组一次性半价清售。",
+          "无建筑的整组可逐张抵押，赎回价为本金加 10%。交易双方可组合多张地契、出狱卡与现金差额。接手抵押可立即还本付息，也可先付利息，日后赎回再付本息。",
+          "在本人银行窗口或筹款时起草报价，点选给出与索取的资产，填现金差额并送交对手。对手确认才会交割。行动者可邀请其他席位办理银行业务。"
+        ]
+      },
+      {
+        "heading": "破产与资产计分",
+        "paragraphs": [
+          "现金不足时可拆房、抵押或交易。即使将可变现资产全部处理仍不足清偿，可以宣告破产。欠玩家时向该玩家移交资产与建筑折现所得；欠银行时清理抵押并逐张拍卖地契。",
+          "计分包括现金、地契标价和建筑总成本。抵押地按标价的一半计分。剩余持牌现金与待成交的条款按席位显示，牌堆未来顺序始终隐藏。"
+        ]
+      }
+    ]
+  },
+  "reference": {
+    "title": "大西洋城棋盘",
+    "images": [
+      {
+        "asset_id": "board",
+        "alt": "含四十个地段的中文棋盘",
+        "caption": "从右下角起点沿箭头前进。"
+      }
+    ]
+  },
+  "components": [
+    {
+      "component": "row"
+    },
+    {
+      "component": "sandbox_panel"
+    },
+    {
+      "component": "action_bar"
+    },
+    {
+      "component": "table_scene"
+    },
+    {
+      "component": "secret_drawer"
+    }
+  ],
+  "assets": {
+    "cover": "assets/cover.webp",
+    "table": "assets/table.webp",
+    "images": {
+      "board": "assets/board.webp",
+      "chance": "assets/chance.webp",
+      "chest": "assets/chest.webp",
+      "deed_1": "assets/deed-1.webp",
+      "deed_11": "assets/deed-11.webp",
+      "deed_12": "assets/deed-12.webp",
+      "deed_13": "assets/deed-13.webp",
+      "deed_14": "assets/deed-14.webp",
+      "deed_15": "assets/deed-15.webp",
+      "deed_16": "assets/deed-16.webp",
+      "deed_18": "assets/deed-18.webp",
+      "deed_19": "assets/deed-19.webp",
+      "deed_21": "assets/deed-21.webp",
+      "deed_23": "assets/deed-23.webp",
+      "deed_24": "assets/deed-24.webp",
+      "deed_25": "assets/deed-25.webp",
+      "deed_26": "assets/deed-26.webp",
+      "deed_27": "assets/deed-27.webp",
+      "deed_28": "assets/deed-28.webp",
+      "deed_29": "assets/deed-29.webp",
+      "deed_3": "assets/deed-3.webp",
+      "deed_31": "assets/deed-31.webp",
+      "deed_32": "assets/deed-32.webp",
+      "deed_34": "assets/deed-34.webp",
+      "deed_35": "assets/deed-35.webp",
+      "deed_37": "assets/deed-37.webp",
+      "deed_39": "assets/deed-39.webp",
+      "deed_5": "assets/deed-5.webp",
+      "deed_6": "assets/deed-6.webp",
+      "deed_8": "assets/deed-8.webp",
+      "deed_9": "assets/deed-9.webp",
+      "event_100": "assets/event-100.webp",
+      "event_101": "assets/event-101.webp",
+      "event_102": "assets/event-102.webp",
+      "event_103": "assets/event-103.webp",
+      "event_104": "assets/event-104.webp",
+      "event_105": "assets/event-105.webp",
+      "event_106": "assets/event-106.webp",
+      "event_107": "assets/event-107.webp",
+      "event_108": "assets/event-108.webp",
+      "event_109": "assets/event-109.webp",
+      "event_110": "assets/event-110.webp",
+      "event_111": "assets/event-111.webp",
+      "event_112": "assets/event-112.webp",
+      "event_113": "assets/event-113.webp",
+      "event_114": "assets/event-114.webp",
+      "event_115": "assets/event-115.webp",
+      "event_116": "assets/event-116.webp",
+      "event_117": "assets/event-117.webp",
+      "event_118": "assets/event-118.webp",
+      "event_119": "assets/event-119.webp",
+      "event_120": "assets/event-120.webp",
+      "event_121": "assets/event-121.webp",
+      "event_122": "assets/event-122.webp",
+      "event_123": "assets/event-123.webp",
+      "event_124": "assets/event-124.webp",
+      "event_125": "assets/event-125.webp",
+      "event_126": "assets/event-126.webp",
+      "event_127": "assets/event-127.webp",
+      "event_129": "assets/event-129.webp",
+      "event_130": "assets/event-130.webp",
+      "event_131": "assets/event-131.webp",
+      "event_132": "assets/event-132.webp",
+      "event_133": "assets/event-133.webp",
+      "event_135": "assets/event-135.webp",
+      "event_136": "assets/event-136.webp",
+      "event_137": "assets/event-137.webp",
+      "event_138": "assets/event-138.webp",
+      "event_140": "assets/event-140.webp",
+      "event_141": "assets/event-141.webp",
+      "event_142": "assets/event-142.webp",
+      "event_143": "assets/event-143.webp",
+      "event_86": "assets/event-86.webp",
+      "event_87": "assets/event-87.webp",
+      "event_88": "assets/event-88.webp",
+      "event_89": "assets/event-89.webp",
+      "event_90": "assets/event-90.webp",
+      "event_91": "assets/event-91.webp",
+      "event_92": "assets/event-92.webp",
+      "event_93": "assets/event-93.webp",
+      "event_94": "assets/event-94.webp",
+      "event_95": "assets/event-95.webp",
+      "event_96": "assets/event-96.webp",
+      "event_98": "assets/event-98.webp",
+      "event_99": "assets/event-99.webp",
+      "mode_0": "assets/mode-0.webp",
+      "mode_1": "assets/mode-1.webp",
+      "mode_16": "assets/mode-16.webp",
+      "mode_32": "assets/mode-32.webp",
+      "mode_8": "assets/mode-8.webp",
+      "pawn_0": "assets/pawn-0.webp",
+      "pawn_1": "assets/pawn-1.webp",
+      "pawn_10": "assets/pawn-10.webp",
+      "pawn_11": "assets/pawn-11.webp",
+      "pawn_12": "assets/pawn-12.webp",
+      "pawn_13": "assets/pawn-13.webp",
+      "pawn_14": "assets/pawn-14.webp",
+      "pawn_15": "assets/pawn-15.webp",
+      "pawn_16": "assets/pawn-16.webp",
+      "pawn_17": "assets/pawn-17.webp",
+      "pawn_18": "assets/pawn-18.webp",
+      "pawn_2": "assets/pawn-2.webp",
+      "pawn_3": "assets/pawn-3.webp",
+      "pawn_4": "assets/pawn-4.webp",
+      "pawn_5": "assets/pawn-5.webp",
+      "pawn_6": "assets/pawn-6.webp",
+      "pawn_7": "assets/pawn-7.webp",
+      "pawn_8": "assets/pawn-8.webp",
+      "pawn_9": "assets/pawn-9.webp",
+      "space_0": "assets/space-0.webp",
+      "space_10": "assets/space-10.webp",
+      "space_17": "assets/space-17.webp",
+      "space_2": "assets/space-2.webp",
+      "space_20": "assets/space-20.webp",
+      "space_22": "assets/space-22.webp",
+      "space_30": "assets/space-30.webp",
+      "space_33": "assets/space-33.webp",
+      "space_36": "assets/space-36.webp",
+      "space_38": "assets/space-38.webp",
+      "space_4": "assets/space-4.webp",
+      "space_7": "assets/space-7.webp"
+    }
+  }
+}

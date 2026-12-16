@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>地产大亨 · 大西洋城棋盘</title>
+  <link rel="stylesheet" href="./panel.css">
+</head>
+<body>
+  <main id="table" aria-label="地产大亨棋盘">
+    <header class="mast">
+      <div><p id="round"></p><h1 id="prompt">地产大亨</h1></div>
+      <div class="bank"><span id="dice" role="img" aria-label="尚未掷骰"></span><span id="stock"></span></div>
+    </header>
+    <div class="layout">
+      <div class="board-column">
+        <div id="board" aria-label="四十格棋盘"></div>
+        <div id="seats" aria-label="席位与位置"></div>
+      </div>
+      <aside>
+        <p id="summary" role="status"></p>
+        <section id="actions" aria-label="当前操作"></section>
+        <output id="error" aria-live="polite"></output>
+        <section id="inspection" aria-label="地段与事件牌">
+          <nav aria-label="检视内容"><button id="show-space" type="button">地段</button><button id="show-event" type="button">最近事件牌</button></nav>
+          <div class="inspection-body"><div id="art" aria-hidden="true"></div><div><h2 id="cell-title"></h2><p id="holder"></p><p id="description"></p></div></div>
+        </section>
+      </aside>
+    </div>
+    <div id="playback" hidden><span id="cue"></span><button id="skip" type="button">跳过演出</button></div>
+  </main>
+  <script src="./reference.js"></script>
+  <script src="./sandbox.js"></script>
+  <script src="./motion-scheduler.js"></script>
+  <script src="./panel.js"></script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>地产大亨 · 个人物资</title>
+  <link rel="stylesheet" href="./panel.css">
+</head>
+<body>
+  <main id="desk" aria-label="个人物资与交易">
+    <details id="wallet" open hidden>
+      <summary>个人物资</summary>
+      <label class="wallet-picker">查看席位<select id="wallet-seat"></select></label>
+      <p id="wallet-cash" hidden></p>
+      <div id="hand" aria-label="持有的地契与出狱卡"></div>
+    </details>
+    <section id="private" aria-labelledby="deal-title" hidden>
+      <h2 id="deal-title">交易明细</h2>
+      <div id="terms"></div>
+      <div id="reply-actions" class="quick"></div>
+    </section>
+    <output id="error" aria-live="polite"></output>
+  </main>
+  <script src="./reference.js"></script>
+  <script src="./sandbox.js"></script>
+  <script src="./wallet.js"></script>
+</body>
+</html>

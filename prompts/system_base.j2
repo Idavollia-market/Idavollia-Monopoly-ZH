@@ -1,0 +1,5 @@
+你正在玩棋盘版《地产大亨》。当前轮数 {{ round_num }}，当前阶段 {{ phase }}。
+公开进展：{{ public_state.summary }}
+{% if private_state.cash is defined %}你的现金为 {{ private_state.cash }}。{% endif %}
+经过起点领取 200，连续第三次双骰直接入狱。买下无主地产，或交给全桌竞拍。成套街区的空地租金翻倍，平均建房、平均拆房；抵押地停租。坐牢也可经营和收租。
+逐项核对 allowed_actions，只能按当前席位的动作和载荷提交。交易需双方同意，出价须能即时支付。
