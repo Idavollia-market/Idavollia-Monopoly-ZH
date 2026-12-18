@@ -11,27 +11,60 @@
     <header class="mast">
       <div><p id="round"></p><h1 id="prompt">地产大亨</h1></div>
       <div class="bank"><span id="dice" role="img" aria-label="尚未掷骰"></span><span id="stock"></span></div>
+      <button id="open-wallet" type="button" aria-haspopup="dialog" aria-controls="wallet">
+        <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 6h16v14H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h13v2"/><path d="M21 11h-6a2 2 0 0 0 0 4h6z"/></svg>
+        个人物资
+      </button>
     </header>
     <div class="layout">
       <div class="board-column">
         <div id="board" aria-label="四十格棋盘"></div>
-        <div id="seats" aria-label="席位与位置"></div>
       </div>
       <aside>
-        <p id="summary" role="status"></p>
+        <div class="report">
+          <p id="summary" role="status"></p>
+          <p id="route" hidden></p>
+        </div>
+        <button type="button" id="show-deal" hidden>查看交易</button>
         <section id="actions" aria-label="当前操作"></section>
         <output id="error" aria-live="polite"></output>
         <section id="inspection" aria-label="地段与事件牌">
           <nav aria-label="检视内容"><button id="show-space" type="button">地段</button><button id="show-event" type="button">最近事件牌</button></nav>
           <div class="inspection-body"><div id="art" aria-hidden="true"></div><div><h2 id="cell-title"></h2><p id="holder"></p><p id="description"></p></div></div>
         </section>
+        <p id="decks"></p>
+        <section class="players" aria-label="席位与位置">
+          <h2>席位与位置</h2>
+          <div id="seats"></div>
+        </section>
       </aside>
     </div>
     <div id="playback" hidden><span id="cue"></span><button id="skip" type="button">跳过演出</button></div>
   </main>
+  <dialog id="wallet" aria-labelledby="wallet-title">
+    <header class="wallet-head">
+      <h2 id="wallet-title">个人物资</h2>
+      <button type="button" id="close-wallet" aria-label="关闭个人物资">×</button>
+    </header>
+    <div class="wallet-body">
+      <section id="private" aria-labelledby="deal-title" hidden>
+        <h2 id="deal-title">交易明细</h2>
+        <div id="terms"></div>
+        <div id="reply-actions" class="quick"></div>
+        <output id="deal-error" role="alert"></output>
+      </section>
+      <label class="wallet-picker">查看席位<select id="wallet-seat"></select></label>
+      <div class="wallet-totals">
+        <p id="wallet-cash" hidden></p>
+        <p id="wallet-counts"></p>
+      </div>
+      <div id="hand" aria-label="持有的地契与出狱卡"></div>
+    </div>
+  </dialog>
   <script src="./reference.js"></script>
   <script src="./sandbox.js"></script>
   <script src="./motion-scheduler.js"></script>
+  <script src="./wallet.js"></script>
   <script src="./panel.js"></script>
 </body>
 </html>

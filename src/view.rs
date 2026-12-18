@@ -5,10 +5,11 @@ use plugin_sdk::{CueBuilder, PresentationBuilder, abi::*};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
+#[cfg(test)]
 fn cell_art(c: usize) -> String {
     format!("{}_{}", if deed(c).is_some() { "deed" } else { "space" }, c)
 }
-// 出狱卡按公开牌面计数，真人牌桌和 AI 视角读取同一份持牌说明。
+// 出狱卡按公开牌面计数，物资浮层和 AI 视角读取同一份持牌说明。
 fn held_passes(p: &Player) -> impl Iterator<Item = (u8, String)> {
     let mut counts = BTreeMap::new();
     for &face in &p.passes {
@@ -18,31 +19,7 @@ fn held_passes(p: &Player) -> impl Iterator<Item = (u8, String)> {
         .into_iter()
         .map(|(face, count)| (face, format!("{} × {count}", asset_name(usize::from(face)))))
 }
-fn card(art: String, title: String, detail: Option<String>) -> TableCard {
-    TableCard {
-        instance_id: None,
-        asset_id: art,
-        alt: title.clone(),
-        caption: Some(title),
-        detail,
-        detail_placement: None,
-        face_down: false,
-        pick: None,
-    }
-}
-fn zone(id: &str, label: &str, slot: TableSlot, cards: Vec<TableCard>) -> TableZone {
-    TableZone {
-        id: id.into(),
-        slot,
-        label: label.into(),
-        cards,
-        count: None,
-        when_field: None,
-        order_field: None,
-        drops: None,
-        tokens: None,
-    }
-}
+#[cfg(test)]
 fn printed_rent(c: usize) -> String {
     match deed(c).map(|d| d.kind) {
         Some(Kind::Street { rents: r, .. }) => format!(
@@ -68,6 +45,7 @@ fn printed_rent(c: usize) -> String {
         .into(),
     }
 }
+#[cfg(test)]
 fn deed_text(c: usize) -> String {
     if let Some(d) = deed(c) {
         let mut s = format!(
@@ -141,7 +119,7 @@ impl Board {
                 let mut data = json!({
                     "pos": p.pos, "jail": p.jail, "out": p.out, "token": p.token,
                     "passes": p.passes.len(), "skip_salary": p.skip_salary,
-                    "held_passes": held_passes(p).map(|(_, label)| label).collect::<Vec<_>>()
+                    "held_passes": held_passes(p).map(|(face, label)| json!({"face":face,"label":label,"detail":event_card(face).0})).collect::<Vec<_>>()
                 });
                 data.as_object_mut().unwrap().retain(|key, value| {
                     !value.is_null()
@@ -178,11 +156,11 @@ impl Board {
         let prompt = self.prompt();
         let mut data = json!({"summary":self.summary,"prompt":prompt,"phase_label":self.stage.labels().1,"mode":self.mode.label(),"turn":self.turn,"dice":self.dice,
             "alive_ids":self.people.iter().filter(|p|!p.out).map(|p|&p.seat.actor_id).collect::<Vec<_>>(),
-            "stock":self.stock(),"deck_counts":[self.decks[0].len(),self.decks[1].len()],"seats":seats,"lots":lots,
+            "route": self.route, "stock":self.stock(),"deck_counts":[self.decks[0].len(),self.decks[1].len()],"seats":seats,"lots":lots,
             "last_event_id":self.last_card,"last_text":self.last_card.map(|f|event_card(f).0),"standings":standings});
-        data.as_object_mut().unwrap().retain(|key, value| {
-            !value.is_null() && !(key == "lots" && lots.is_empty())
-        });
+        data.as_object_mut()
+            .unwrap()
+            .retain(|key, value| !value.is_null() && !(key == "lots" && lots.is_empty()));
         data
     }
     fn private(&self, v: &ViewerContext) -> Value {
@@ -221,24 +199,17 @@ impl Board {
             vec![]
         }
     }
-    /// 棋盘通栏显示，物资与当前席位的标准动作并排，私密抽屉只接收获准条目。
+    /// 棋盘与物资浮层共享同一沙盒。免装房客仍可使用标准动作和私密抽屉。
     pub fn view(&self, v: ViewerContext) -> ProjectedView {
         let phase = self.phase();
         let offers = self.offers_for(&v);
         let private = self.private(&v);
-        let mut desk = vec![UiDirective::NamedSandboxPanel {
-            panel_id: "wallet".into(),
+        let mut ui = vec![UiDirective::NamedSandboxPanel {
+            panel_id: "board".into(),
         }];
         if !offers.is_empty() {
-            desk.push(UiDirective::ActionBar);
+            ui.push(UiDirective::ActionBar);
         }
-        let mut ui = vec![
-            UiDirective::NamedSandboxPanel {
-                panel_id: "board".into(),
-            },
-            UiDirective::Row { children: desk },
-            self.table(&offers),
-        ];
         let mut entries = vec![];
         if let Some(n) = private["cash"].as_i64() {
             entries.push(SecretEntry {
@@ -301,150 +272,6 @@ impl Board {
             private_state: private,
             allowed_actions: offers.iter().map(Offer::wire).collect(),
             ui_directives: ui,
-        }
-    }
-    fn table(&self, offers: &[Offer]) -> UiDirective {
-        let seats = self
-            .people
-            .iter()
-            .enumerate()
-            .map(|(i, p)| {
-                let mut shown: Vec<_> = self
-                    .lots
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, l)| l.owner == Some(i))
-                    .map(|(c, l)| {
-                        let (h, t) = self.buildings(c);
-                        let state = if l.mortgaged {
-                            "已抵押".into()
-                        } else if t > 0 {
-                            "旅馆".into()
-                        } else {
-                            format!("{h} 房")
-                        };
-                        card(
-                            cell_art(c),
-                            format!("{} · {state}", NAMES[c]),
-                            Some(deed_text(c)),
-                        )
-                    })
-                    .collect();
-                shown.extend(held_passes(p).map(|(face, label)| {
-                    card(face_asset(face), label, Some(event_card(face).0.into()))
-                }));
-                let mut badges = vec![];
-                if !p.passes.is_empty() {
-                    badges.push(TableBadge {
-                        label: format!("出狱卡 × {}", p.passes.len()),
-                        tone: BadgeTone::Accent,
-                    });
-                }
-                if p.skip_salary {
-                    badges.push(TableBadge {
-                        label: "下次过起点停薪".into(),
-                        tone: BadgeTone::Accent,
-                    });
-                }
-                TableSeat {
-                    actor_id: p.seat.actor_id.clone(),
-                    status: if p.out {
-                        "已破产".into()
-                    } else if p.jail.is_some() {
-                        "服刑中".into()
-                    } else {
-                        NAMES[p.pos].into()
-                    },
-                    badges,
-                    dimmed: p.out,
-                    concealed: 0,
-                    back_asset: None,
-                    token_asset: p.token.map(|n| format!("pawn_{n}")),
-                    shown,
-                    tokens: None,
-                }
-            })
-            .collect();
-        let mut visited = vec![];
-        for &c in &self.route {
-            if visited
-                .iter()
-                .any(|x: &TableCard| x.instance_id == Some(format!("cell-{c}")))
-            {
-                continue;
-            }
-            let mut tile = card(cell_art(c), NAMES[c].into(), Some(deed_text(c)));
-            tile.instance_id = Some(format!("cell-{c}"));
-            visited.push(tile);
-        }
-        let mut zones = vec![zone("path", "棋子经过的地点", TableSlot::Center, visited)];
-        if let Some(f) = self.last_card {
-            let mut c = card(
-                face_asset(f),
-                if f >= 120 {
-                    "机会".into()
-                } else {
-                    "公益金".into()
-                },
-                Some(event_card(f).0.into()),
-            );
-            c.instance_id = Some("revealed".into());
-            zones.push(zone("event", "最近翻开的牌", TableSlot::Center, vec![c]));
-        }
-        for (i, (id, label)) in [("chest", "公益金"), ("chance", "机会")]
-            .into_iter()
-            .enumerate()
-        {
-            let mut back = card(id.into(), label.into(), None);
-            back.face_down = true;
-            let mut pile = zone(id, label, TableSlot::Pile, vec![back]);
-            pile.count = Some(self.decks[i].len() as u32);
-            zones.push(pile);
-        }
-        let mut picks = vec![];
-        for o in offers {
-            let [f] = o.fields.as_slice() else { continue };
-            if !matches!(f.key, "asset" | "token" | "mode") {
-                continue;
-            }
-            for (n, name) in &f.options {
-                let art = match f.key {
-                    "mode" => format!("mode_{n}"),
-                    "token" => format!("pawn_{n}"),
-                    _ if *n < CELLS as i64 => cell_art(*n as usize),
-                    _ => face_asset(*n as u8),
-                };
-                let mut c = card(art, name.clone(), Some(o.label.clone()));
-                c.pick = Some(TablePick {
-                    action_type: o.id.into(),
-                    field: f.key.into(),
-                    value: json!(n),
-                    requires: vec![],
-                    target_ids: vec![],
-                    primary: true,
-                    await_drop: None,
-                    hint: None,
-                    confirm: Some(true),
-                });
-                if f.key == "asset" {
-                    c.caption = Some(format!("{} · {name}", o.label));
-                }
-                picks.push(c);
-            }
-        }
-        if !picks.is_empty() {
-            zones.push(zone("choices", "可选操作", TableSlot::Choices, picks));
-        }
-        zones.push(zone(
-            "map",
-            "完整棋盘",
-            TableSlot::Reference,
-            vec![card("board".into(), "大西洋城".into(), None)],
-        ));
-        UiDirective::TableScene {
-            center_note: None,
-            seats,
-            zones,
         }
     }
 }

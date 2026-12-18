@@ -440,7 +440,26 @@ fn projections_and_motion_do_not_disclose_decks_cash_or_negotiations() {
     assert!(view::presentation(&[]).is_none());
 }
 #[test]
-fn named_panels_keep_the_standard_actions_and_private_drawer_in_their_regions() {
+fn opening_has_only_one_board_and_keeps_mode_selection() {
+    let game = Monopoly.init_game(initial(2), &mut Seed(7)).unwrap();
+    let b = board(&game.state.data).unwrap();
+    let actor = &b.people[b.actor().unwrap()].seat.actor_id;
+    let view = b.view(watcher(actor, ViewerAccess::Player));
+    assert_eq!(view.allowed_actions[0].action_type, "start");
+    assert!(matches!(
+        view.ui_directives.as_slice(),
+        [UiDirective::NamedSandboxPanel { panel_id }, UiDirective::ActionBar,
+         UiDirective::SecretDrawer { .. }] if panel_id == "board"
+    ));
+    let observer = b.view(watcher("public", ViewerAccess::Spectator));
+    assert!(matches!(
+        observer.ui_directives.as_slice(),
+        [UiDirective::NamedSandboxPanel { panel_id }] if panel_id == "board"
+    ));
+}
+
+#[test]
+fn single_board_keeps_actions_and_private_drawer_without_table() {
     let mut b = fresh(3);
     b.lots[5].owner = Some(0);
     b.stage = Stage::Reply(Deal {
@@ -464,22 +483,24 @@ fn named_panels_keep_the_standard_actions_and_private_drawer_in_their_regions() 
             items[0],
             json!({"component":"sandbox_panel","panel_id":"board"})
         );
-        let mut desk = vec![json!({"component":"sandbox_panel","panel_id":"wallet"})];
+        let mut expected = vec!["sandbox_panel"];
         if id == "p2" {
             assert!(v.allowed_actions.iter().any(|a| a.action_type == "decline"));
             assert!(v.allowed_actions.iter().any(|a| a.action_type == "accept"));
-            desk.push(json!({"component":"action_bar"}));
+            expected.push("action_bar");
         } else {
             assert!(v.allowed_actions.is_empty());
         }
-        assert_eq!(items[1], json!({"component":"row","children":desk}));
-        assert_eq!(items[2]["component"], "table_scene");
-        if access == ViewerAccess::Spectator {
-            assert_eq!(items.len(), 3);
-        } else {
-            assert_eq!(items.len(), 4);
-            assert_eq!(items[3]["component"], "secret_drawer");
+        if access != ViewerAccess::Spectator {
+            expected.push("secret_drawer");
         }
+        assert_eq!(
+            items
+                .iter()
+                .map(|item| item["component"].as_str().unwrap())
+                .collect::<Vec<_>>(),
+            expected
+        );
         assert_eq!(
             v.private_state.get("deal").is_some(),
             matches!(id, "p1" | "p2" | "god")
@@ -488,15 +509,6 @@ fn named_panels_keep_the_standard_actions_and_private_drawer_in_their_regions() 
 }
 #[test]
 fn holdings_follow_their_owner_across_turns_and_update_after_using_a_pass() {
-    fn seats(view: &ProjectedView) -> &[TableSeat] {
-        view.ui_directives
-            .iter()
-            .find_map(|directive| match directive {
-                UiDirective::TableScene { seats, .. } => Some(seats.as_slice()),
-                _ => None,
-            })
-            .unwrap()
-    }
     let mut b = fresh(3);
     b.lots[5].owner = Some(0);
     b.lots[5].mortgaged = true;
@@ -513,27 +525,23 @@ fn holdings_follow_their_owner_across_turns_and_update_after_using_a_pass() {
         ] {
             let viewer = watcher(id, access);
             let view = b.view(viewer.clone());
-            let table = seats(&view);
             assert_eq!(view.viewer_id, id);
             assert_eq!(view.private_state["cash"].as_i64(), cash);
             assert!(view.private_state.get("balances").is_none());
-            assert_eq!(table[0].actor_id, "p1");
-            assert_eq!(table[0].shown.len(), 1);
-            assert_eq!(table[0].shown[0].asset_id, "deed_5");
-            assert!(table[0].shown[0].alt.contains("已抵押"));
-            assert_eq!(table[1].actor_id, "p2");
-            let hand = &table[1].shown;
-            let art: Vec<_> = hand.iter().map(|c| c.asset_id.as_str()).collect();
-            assert_eq!(art, ["deed_1", "event_88", "event_116", "event_125"]);
-            assert!(hand[0].alt.ends_with("2 房"));
-            assert!(hand[1].alt.ends_with("× 2"));
-            assert_eq!(hand[1].detail.as_deref(), Some(event_card(88).0));
-            assert!(table[2].shown.is_empty());
-            let labels: Vec<_> = hand[1..].iter().map(|card| &card.alt).collect();
             assert_eq!(
-                view.public_state["seats"][1]["held_passes"],
-                json!(labels)
+                view.public_state["lots"],
+                json!([[1, 1, 2, false], [5, 0, 0, true]])
             );
+            let seats = &view.public_state["seats"];
+            assert!(seats[0].get("held_passes").is_none());
+            assert!(seats[2].get("held_passes").is_none());
+            let hand = &seats[1]["held_passes"];
+            assert_eq!(hand.as_array().unwrap().len(), 3);
+            for (i, face) in [88, 116, 125].into_iter().enumerate() {
+                assert_eq!(hand[i]["face"], face);
+                assert_eq!(hand[i]["detail"], event_card(face).0);
+            }
+            assert!(hand[0]["label"].as_str().unwrap().ends_with("× 2"));
         }
     }
     b.turn = 1;
@@ -541,9 +549,9 @@ fn holdings_follow_their_owner_across_turns_and_update_after_using_a_pass() {
     b.people[1].jail = Some(0);
     act(&mut b, "use_pass", json!({"asset":88}));
     let view = b.view(watcher("p1", ViewerAccess::Player));
-    let card = &seats(&view)[1].shown[1];
-    assert_eq!(card.asset_id, "event_88");
-    assert!(card.alt.ends_with("× 1"));
+    let card = &view.public_state["seats"][1]["held_passes"][0];
+    assert_eq!(card["face"], 88);
+    assert!(card["label"].as_str().unwrap().ends_with("× 1"));
 }
 #[test]
 fn fallback_games_finish_identically_at_both_seat_bounds() {

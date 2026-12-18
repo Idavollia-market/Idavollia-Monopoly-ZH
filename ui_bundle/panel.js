@@ -102,14 +102,19 @@ function renderSeats() {
   $('seats').replaceChildren()
   frame.players.forEach((s,i) => {
     const p = pub.seats[i]
-    const label = s.display_name + ' · ' + (p.out ? '破产' : p.jail != null ? '服刑' : spaces[p.pos].name) + (p.skip_salary ? ' · 停薪一次' : '')
-    const tag = button(label,() => inspectCell(p.pos),'seat')
+    const location = p.out ? '已破产' : p.jail != null ? '服刑' : spaces[p.pos].name
+    const tag = button('', () => inspectCell(p.pos), 'seat')
+    const person = element('span', s.display_name, 'seat-name')
+    const info = [location]
+    if (p.skip_salary) info.push('停薪一次')
+    if (p.passes) info.push('出狱卡 × ' + p.passes)
+    if (pub.standings) info.push(pub.standings[i] + ' 分')
+    tag.append(person, element('span',info.join(' · '),'seat-status'))
     tag.dataset.anchor = 'seat:' + s.actor_id
     tag.style.setProperty('--seat',colors[i]);tag.classList.toggle('current',s.actor_id===frame.active_speaker_id)
-    tag.classList.toggle('out',p.out)
-    if (p.passes) tag.append(' · 出狱卡 × '+p.passes)
-    if (p.token != null) tag.prepend(tokenImage(p.token))
-    if (pub.standings) tag.append(' · '+pub.standings[i])
+    tag.classList.toggle('out',Boolean(p.out))
+    const icon = p.token != null ? tokenImage(p.token) : element('span',s.seat_no,'seat-no')
+    tag.prepend(icon)
     $('seats').append(tag)
   })
 }
@@ -218,6 +223,9 @@ function render(actionsChanged) {
   $('prompt').textContent=pub.prompt;$('summary').textContent=pub.summary
   renderDice(pub.dice)
   $('stock').textContent='银行余 '+pub.stock[0]+' 房 · '+pub.stock[1]+' 旅馆'
+  $('decks').textContent = '公益金 ' + pub.deck_counts[0] + ' 张　·　机会 ' + pub.deck_counts[1] + ' 张'
+  $('route').hidden = !(pub.route?.length > 1)
+  $('route').textContent = (pub.route || []).map(i => spaces[i].name).join(' → ')
   drawBoard();renderSeats();renderInspector()
   if (actionsChanged) renderActions()
 }
@@ -280,9 +288,10 @@ const submit = connectPanel('board', (message, {previous, viewerChanged, phaseCh
   }
   scheduler.preempt()
   render(actionsChanged)
+  syncWallet(viewerChanged)
   playbackSpeed = Number.isFinite(message.speed) && message.speed > 0 ? message.speed : 1
   scheduler.setSpeed(playbackSpeed)
   const firstMove = presentation?.cues?.find(c => c.kind === 'move')
   if (firstMove) track = ghostAt(firstMove)
   if (!scheduler.schedule(presentation)) cleanMotion()
-}, () => { renderActions(); markCells() })
+}, () => { renderActions(); markCells(); renderDeal() })
