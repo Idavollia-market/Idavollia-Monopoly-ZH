@@ -376,6 +376,8 @@ fn projections_and_motion_do_not_disclose_decks_cash_or_negotiations() {
         .unwrap();
     assert_eq!(movement.from, Some(BoardAnchor::instance("cell-0")));
     assert_eq!(movement.to, Some(BoardAnchor::instance("cell-5")));
+    assert_eq!(movement.via.len(), 4);
+    assert_eq!(movement.via[0], BoardAnchor::instance("cell-1"));
     b.people[0].cash = 123456789;
     b.people[0].passes = vec![88, 88];
     b.lots[1].owner = Some(0);
@@ -659,6 +661,23 @@ fn delayed_salary_loss_is_spent_once() {
     b.people[0].pos = 39;
     pair_roll(&mut b, [1, 1]);
     assert_eq!(b.people[0].cash, 1640);
+}
+#[test]
+fn city_names_match_prompts_and_event_destinations() {
+    let guide = include_str!("../prompts/system_base.j2");
+    for (i, name) in NAMES.iter().enumerate() {
+        let prefix = format!("{i} {name} ");
+        assert!(
+            guide.lines().any(|line| line.starts_with(&prefix)),
+            "{name}"
+        );
+    }
+    for face in deck(false).into_iter().chain(deck(true)) {
+        let (text, effect) = event_card(face);
+        if let Effect::Advance(i) | Effect::BackTo(i) = effect {
+            assert!(text.contains(NAMES[i]), "{face} {text}");
+        }
+    }
 }
 #[test]
 fn sandbox_reference_agrees_with_engine() {

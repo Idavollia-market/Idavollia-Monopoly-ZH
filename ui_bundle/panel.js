@@ -7,7 +7,7 @@
 const colors = ['#aa4439','#345f94','#2d7659','#8e6328','#76588c','#427b81','#9e566c','#58613c']
 const cells = []
 let selectedAction, payload = {}, selectedCell = 0, inspectEvent = false
-let track, playbackSpeed = 1
+
 
 function tokenImage(n, label) {
   const img = element('img')
@@ -24,17 +24,17 @@ function choose(action) {
     payload[key] = preferred?.const ?? spec.oneOf?.[0]?.const ?? spec.examples?.[0] ?? spec.minimum
   }
 }
-// 保留原图角格与中间格的宽度比例，所有屏幕上的落点共享同一组元素。
-function place(i) {
-  const corner = 0.1315, step = (1 - 2 * corner) / 9, side = Math.floor(i / 10), k = i % 10
-  let x = k ? 1 - corner - k * step : 1 - corner, y = 1 - corner
-  let w = k ? step : corner, h = corner
-  // 从右下起点向左，经过左下监狱、左上停车场，再到右上的前往监狱。
-  for (let j = 0; j < side; j++) [x, y, w, h] = [1 - y - h, x, h, w]
-  return [x, y, w, h]
-}
 function cellField() {
   return fields(offer(selectedAction)).find(([k]) => k === 'asset' || k === 'site')
+}
+// 仅滚动棋盘内部的横向区域，不移动宿主牌桌。
+function revealCell(i) {
+  const viewport=$('board').parentElement
+  if (viewport.scrollWidth<=viewport.clientWidth) return
+  const rect=cells[i].getBoundingClientRect(), area=viewport.getBoundingClientRect()
+  if (rect.left<area.left || rect.right>area.right) {
+    viewport.scrollLeft+=(rect.left+rect.right-area.left-area.right)/2
+  }
 }
 function inspectCell(i) {
   scheduler.preempt()
@@ -47,13 +47,18 @@ function inspectCell(i) {
   }
   markCells()
   renderInspector()
+  revealCell(i)
 }
 function createBoard() {
   for (let i = 0; i < spaces.length; i++) {
     const e = button('', () => inspectCell(i), 'space')
     e.dataset.instanceId = 'cell-' + i
-    const [x,y,w,h] = place(i)
-    Object.assign(e.style, {left:x*100+'%',top:y*100+'%',width:w*100+'%',height:h*100+'%'})
+    const side=Math.floor(i/10), k=i%10
+    e.style.gridColumn=[11-k,1,1+k,11][side]
+    e.style.gridRow=[11,11-k,1,1+k][side]
+    e.classList.add(!k?'corner':side%2?'vertical':'horizontal')
+    e.classList.add(['south','west','north','east'][side])
+    e.append(tile(i))
     $('board').append(e)
     cells.push(e)
   }
@@ -72,16 +77,13 @@ function building(n) { return n < 0 ? '旅馆' : n > 0 ? n+' 房' : '空地' }
 function drawBoard() {
   const pub = frame.public_state
   cells.forEach((cell,i) => {
-    cell.replaceChildren()
+    cell.replaceChildren(cell.firstElementChild)
     const row = ledger(i)
     const labels = [spaces[i].name]
     if (row) {
       const [,owner,n,mortgaged] = row, seat = frame.players[owner]
       labels.push(seat.display_name, mortgaged ? '已抵押' : building(n))
-      const flag = element('span', seat.seat_no + (mortgaged ? '抵' : n < 0 ? '旅' : n > 0 ? '·'+n : ''), 'ownership')
-      flag.style.setProperty('--seat',colors[owner])
-      flag.classList.toggle('pledged',mortgaged)
-      cell.append(flag)
+      cell.append(propertyFlag(row))
     }
     const pieces = element('span',null,'pieces')
     pub.seats.forEach((p,n) => {
@@ -92,20 +94,31 @@ function drawBoard() {
       img.className = 'piece'; img.dataset.instanceId = 'pawn-' + player.actor_id
       img.style.setProperty('--seat',colors[n]);pieces.append(img)
     })
-    pieces.classList.toggle('crowded',pieces.childElementCount > 2)
-    cell.append(pieces); cell.title = labels.join(' · ');cell.setAttribute('aria-label',cell.title)
+    const columns=Math.ceil(Math.sqrt(pieces.childElementCount)) || 1
+    pieces.style.setProperty('--columns', columns)
+    pieces.style.setProperty('--rows', Math.ceil(pieces.childElementCount / columns) || 1)
+    cell.append(pieces)
+    cell.title = labels.join(' · ');cell.setAttribute('aria-label',cell.title)
   })
+  for (const [top,side] of [[1,39],[9,11],[21,19],[29,31]]) {
+    cells[top].classList.toggle('offset',Boolean(cells[side].querySelector('.piece')))
+  }
   markCells()
 }
 function renderSeats() {
   const pub = frame.public_state
+  const prev=$('seats').querySelector('.current')?.dataset.anchor
+  const scroll=$('seats').scrollTop
   $('seats').replaceChildren()
+  $('count').textContent=frame.players.length+' 人'
   frame.players.forEach((s,i) => {
     const p = pub.seats[i]
     const location = p.out ? '已破产' : p.jail != null ? '服刑' : spaces[p.pos].name
     const tag = button('', () => inspectCell(p.pos), 'seat')
     const person = element('span', s.display_name, 'seat-name')
+    const deeds=pub.lots?.filter(l=>l[1]===i).length || 0
     const info = [location]
+    if (deeds) info.push('地契 '+deeds+' 张')
     if (p.skip_salary) info.push('停薪一次')
     if (p.passes) info.push('出狱卡 × ' + p.passes)
     if (pub.standings) info.push(pub.standings[i] + ' 分')
@@ -117,26 +130,15 @@ function renderSeats() {
     tag.prepend(icon)
     $('seats').append(tag)
   })
-}
-function renderInspector() {
-  if (!frame) return
-  const pub=frame.public_state, art=$('art')
-  $('show-event').disabled=!pub.last_event_id
-  $('show-space').setAttribute('aria-pressed',String(!inspectEvent))
-  $('show-event').setAttribute('aria-pressed',String(inspectEvent))
-  let slot,atlas
-  if (inspectEvent && pub.last_event_id) {
-    const face=pub.last_event_id
-    slot=({97:96,134:133,139:138}[face] ?? face)-86;atlas='event'
-    $('cell-title').textContent=face>=120?'机会':'公益金'
-    $('description').textContent=pub.last_text;$('holder').textContent=''
-  } else {
-    slot=selectedCell;atlas='space'
-    const space=spaces[slot], row=ledger(slot)
-    $('cell-title').textContent=space.name;$('description').textContent=space.detail
-    $('holder').textContent=row?frame.players[row[1]].display_name+' · '+(row[3]?'已抵押':building(row[2])):space.asset.startsWith('deed_')?'银行待售':''
+  const current=$('seats').querySelector('.current')
+  $('seats').scrollTop=scroll
+  if (current && prev!==current.dataset.anchor) {
+    const pane=$('seats').getBoundingClientRect(), item=current.getBoundingClientRect()
+    if (item.top<pane.top || item.bottom>pane.bottom) {
+      $('seats').scrollTop+=(item.top+item.bottom-pane.top-pane.bottom)/2
+    }
+    if (!reduceMotion()) current.animate([{filter:'brightness(1.4)'},{filter:'brightness(1)'}],{duration:300})
   }
-  paintCard(art,atlas,slot)
 }
 const bankActions=new Set(['sell','sell_group','mortgage','redeem','desk','trade','build'])
 function renderActions() {
@@ -154,6 +156,7 @@ function renderActions() {
       if (hasFields) {choose(a);renderActions();markCells()}
       else submit(a.action_type,{})
     },a===available[0]?'primary':'')
+    b.dataset.action=a.action_type
     b.disabled=!!pending
     if (a.action_type===selectedAction) b.setAttribute('aria-pressed','true')
     if (bankActions.has(a.action_type)) more.append(b)
@@ -197,13 +200,14 @@ function renderActions() {
     scheduler.preempt()
     submit(current.action_type,payload)
   },'primary')
+  confirm.dataset.action=current.action_type
   confirm.disabled=!!pending;form.append(confirm);container.append(form)
 }
 const pips = [[], [5], [1,9], [1,5,9], [1,3,7,9], [1,3,5,7,9], [1,3,4,6,7,9]]
 function renderDice(values) {
   const dice = $('dice')
   dice.replaceChildren()
-  if (!values[0]) return
+  if (!values[0]) {dice.setAttribute('aria-label','尚未掷骰');return}
   dice.setAttribute('aria-label', '骰子 '+values.join(' 加 ')+'，共 '+(values[0]+values[1])+' 点')
   for (const n of values) {
     const face = element('i', null, 'die')
@@ -219,63 +223,30 @@ function renderDice(values) {
 }
 function render(actionsChanged) {
   const pub=frame.public_state
-  $('round').textContent=(frame.phase==='setup'?'地产大亨':pub.mode)+' · 第 '+frame.round_num+' 轮'
+  $('round').textContent=(frame.phase==='setup'?'':pub.mode+' · ')+'第 '+frame.round_num+' 轮'
   $('prompt').textContent=pub.prompt;$('summary').textContent=pub.summary
   renderDice(pub.dice)
-  $('stock').textContent='银行余 '+pub.stock[0]+' 房 · '+pub.stock[1]+' 旅馆'
-  $('decks').textContent = '公益金 ' + pub.deck_counts[0] + ' 张　·　机会 ' + pub.deck_counts[1] + ' 张'
+  renderSupply(pub)
   $('route').hidden = !(pub.route?.length > 1)
   $('route').textContent = (pub.route || []).map(i => spaces[i].name).join(' → ')
   drawBoard();renderSeats();renderInspector()
   if (actionsChanged) renderActions()
 }
 
-function cleanMotion() {
-  if (track?.ghost) track.ghost.remove()
-  $('dice').getAnimations({subtree:true}).forEach(a=>a.cancel())
-  document.querySelectorAll('.travelling').forEach(e=>e.classList.remove('travelling'))
-  track=null;$('playback').hidden=true
-}
-function ghostAt(move) {
-  const real=[...$('board').querySelectorAll('.piece')].find(e=>e.dataset.instanceId===move.subject.id)
-  if (!real) return null
-  real.classList.add('travelling')
-  const ghost=real.cloneNode();ghost.className='flyer';delete ghost.dataset.instanceId
-  $('board').append(ghost)
-  const at=id=>{const rect=cells[Number(id.slice(5))]?.getBoundingClientRect(), board=$('board').getBoundingClientRect()
-    return rect ? {left:(rect.left+rect.width/2-board.left)+'px',top:(rect.top+rect.height/2-board.top)+'px'} : null}
-  const first=at(move.from.id)
-  Object.assign(ghost.style,first)
-  return {ghost,at}
-}
-const scheduler=window.AtpSandboxMotion.createSandboxMotionScheduler({
-  root:$('table'),
-  onGroup({mode,cues}) {
-    if (cues.some(c=>c.kind==='roll')) {
-      $('dice').querySelectorAll('.die').forEach((face,i)=>face.animate([
-        {transform:'translateY(-3px) rotate('+(i ? 55 : -65)+'deg)'},
-        {transform:'translateY(0) rotate(0deg)'},
-      ], {duration:320/playbackSpeed, easing:'ease-out'}))
-    }
-    const move=cues.find(c=>c.kind==='move')
-    if (!track && move) track=ghostAt(move)
-    if (move && track?.ghost) {
-      const points=[move.from,...(move.via||[]),move.to].map(p=>track.at(p.id)).filter(Boolean)
-      if (points.length>1) {
-        Object.assign(track.ghost.style,points[points.length-1])
-        track.ghost.animate(points,{duration:Math.min(310,mode==='queue'?310:225)/playbackSpeed,easing:'ease-in-out'})
-      }
-    }
-    $('playback').hidden=mode!=='queue';$('cue').textContent=cues.find(c=>c.title)?.title||''
-  },
-  onComplete:cleanMotion,
-})
 $('show-space').onclick=()=>{inspectEvent=false;renderInspector();markCells()}
 $('show-event').onclick=()=>{inspectEvent=true;renderInspector();markCells()}
 $('skip').onclick=()=>scheduler.skip()
+$('zoom').onclick=()=>{
+  scheduler.preempt()
+  const zoomed=$('table').classList.toggle('zoomed')
+  $('zoom').setAttribute('aria-pressed',String(zoomed))
+  $('zoom').querySelector('span').textContent=zoomed?'还原棋盘':'放大棋盘'
+  revealCell(selectedCell)
+}
 createBoard()
 const submit = connectPanel('board', (message, {previous, viewerChanged, phaseChanged, actionsChanged}) => {
-  const presentation = message.presentation
+  const seeking=readOnly && previous && frame.phase_seq!==previous.phase_seq+1
+  const presentation = viewerChanged || seeking ? null : message.presentation
   // 回放跳转时直接铺出目标局面；再次正向经过该步才重新播放。
   if (viewerChanged || (readOnly && (!presentation || frame.phase_seq < previous.phase_seq))) {
     scheduler.resetHistory()
@@ -288,8 +259,9 @@ const submit = connectPanel('board', (message, {previous, viewerChanged, phaseCh
   }
   scheduler.preempt()
   render(actionsChanged)
+  if (phaseChanged) revealCell(selectedCell)
   syncWallet(viewerChanged)
-  playbackSpeed = Number.isFinite(message.speed) && message.speed > 0 ? message.speed : 1
+  const playbackSpeed = Number.isFinite(message.speed) && message.speed > 0 ? message.speed : 1
   scheduler.setSpeed(playbackSpeed)
   const firstMove = presentation?.cues?.find(c => c.kind === 'move')
   if (firstMove) track = ghostAt(firstMove)

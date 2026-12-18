@@ -1,11 +1,11 @@
 schema_version: "1.2"
 plugin_id: monopoly_zh
 name: 地产大亨
-version: "0.2.2"
+version: "0.4.0"
 engine_api_version: "^2.0"
 author: AI Tabletop Engine contributors
 license: "代码 MIT，原游戏与原图归各自权利人"
-description: "沿大西洋城的街区掷骰前进，竞拍地契、交换街区、建造房屋与旅馆。收录中文棋盘存档中的机会与公益金牌组。"
+description: "中国城市典藏版。沿中国城市地标掷骰前进，竞拍地契、交换街区、建造房屋与旅馆。收录中文棋盘存档中的机会与公益金牌组。"
 tags: ["地产", "拍卖", "交易", "骰子"]
 category: card_board
 kind: wasm

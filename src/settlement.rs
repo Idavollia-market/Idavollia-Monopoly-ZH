@@ -70,20 +70,21 @@ impl Board {
             NAMES[cell]
         );
         self.announce(events, "pawn_moved", Some(p), message);
-        let mut corners = vec![];
+        // 记录实际经过的格子。直接入狱不经过沿途地块。
+        let mut path = vec![];
         if salary || cell != 10 {
             let mut cursor = from;
             while cursor != cell {
                 cursor = (cursor + if salary { 1 } else { CELLS - 1 }) % CELLS;
-                if cursor != cell && cursor % 10 == 0 {
-                    corners.push(cursor);
+                if cursor != cell {
+                    path.push(cursor);
                 }
             }
         }
         let e = events.last_mut().unwrap();
         e.payload["from"] = json!(from);
         e.payload["to"] = json!(cell);
-        e.payload["via"] = json!(corners);
+        e.payload["via"] = json!(path);
         e.payload["token"] = json!(self.people[p].token);
     }
     fn jail(&mut self, events: &mut Vec<NewEvent>) {
@@ -236,6 +237,10 @@ impl Board {
                 to.map(|p| self.name(p)).unwrap_or("银行")
             ),
         );
+        if let Some(p) = to {
+            // 已结清的公开付款只附收款人，不传任一方的余额。
+            events.last_mut().unwrap().payload["recipient"] = json!(self.people[p].seat.actor_id);
+        }
     }
     /// 破产先结清建筑，再向债权人转移现金和地契。欠银行时清抵押并逐张启动拍卖。
     pub fn bankrupt(&mut self, p: Seat, creditor: Option<Seat>, events: &mut Vec<NewEvent>) {

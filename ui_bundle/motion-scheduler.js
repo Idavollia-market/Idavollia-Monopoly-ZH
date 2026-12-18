@@ -189,6 +189,7 @@
           config.onGroup({
             batchId,
             mode,
+            durationMs: entry.durationMs,
             groupIndex: index,
             totalGroups: groups.length,
             cues: entry.cues,

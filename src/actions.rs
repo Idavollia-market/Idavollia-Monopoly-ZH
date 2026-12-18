@@ -101,6 +101,7 @@ impl Board {
                         Some(p),
                         format!("{} 以 {price} 买下{}。", self.name(p), NAMES[c]),
                     );
+                    events.last_mut().unwrap().payload["cell"] = c.into();
                 } else {
                     self.schedule([Task::Auction(Item::Land(c))]);
                     self.announce(

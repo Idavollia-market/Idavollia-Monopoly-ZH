@@ -108,6 +108,7 @@ impl Board {
                     }
                 ),
             );
+            events.last_mut().unwrap().payload["cell"] = c.into();
         } else {
             self.announce(
                 events,
@@ -155,6 +156,7 @@ impl Board {
                     if hotel { "旅馆" } else { "房屋" }
                 ),
             );
+            events.last_mut().unwrap().payload["cell"] = c.into();
         }
     }
     pub fn sell_buildings(&mut self, p: Seat, c: usize, group: bool, events: &mut Vec<NewEvent>) {

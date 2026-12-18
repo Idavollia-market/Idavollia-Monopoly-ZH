@@ -292,7 +292,22 @@ pub(crate) fn presentation(events: &[GameEvent]) -> Option<Presentation> {
         let cue = match e.event_type.as_str() {
             "dice_rolled" => CueBuilder::new(MotionKind::Roll)
                 .to(BoardAnchor::seat(e.actor_id.as_deref()?))
+                .hold_ms(240)
                 .result(s["summary"].as_str()?),
+            "payment" if s["recipient"].is_string() => CueBuilder::new(MotionKind::Float)
+                .from(BoardAnchor::seat(e.actor_id.as_deref()?))
+                .to(BoardAnchor::seat(s["recipient"].as_str()?))
+                .hold_ms(180)
+                .title(s["summary"].as_str()?),
+            "title_bought" | "building_bought" | "auction_sold" => {
+                CueBuilder::new(MotionKind::Spawn)
+                    .to(BoardAnchor::instance(format!(
+                        "cell-{}",
+                        s["cell"].as_u64()?
+                    )))
+                    .hold_ms(240)
+                    .title(s["summary"].as_str()?)
+            }
             "pawn_moved" => {
                 let mut movement = CueBuilder::new(MotionKind::Move)
                     .subject(MotionSubject::instance(
@@ -306,15 +321,13 @@ pub(crate) fn presentation(events: &[GameEvent]) -> Option<Presentation> {
                     )))
                     .to(BoardAnchor::instance(format!("cell-{}", s["to"].as_u64()?)))
                     .title(s["summary"].as_str()?);
-                for corner in s["via"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter_map(Value::as_u64)
-                {
-                    movement = movement.via(BoardAnchor::instance(format!("cell-{corner}")));
+                let path = s["via"].as_array()?;
+                for cell in path.iter().filter_map(Value::as_u64) {
+                    movement = movement.via(BoardAnchor::instance(format!("cell-{cell}")));
                 }
-                movement
+                // 长距离事件移动适当加速，避免阻塞下一步。
+                let duration = ((path.len() as u32 + 1) * 150).min(1800);
+                movement.hold_ms(duration.saturating_sub(340))
             }
             "card_drawn" => {
                 let art = s["art"].as_str()?;
@@ -325,6 +338,7 @@ pub(crate) fn presentation(events: &[GameEvent]) -> Option<Presentation> {
                     .from(BoardAnchor::pile(if n >= 120 { "chance" } else { "chest" }))
                     .to(BoardAnchor::instance("revealed"))
                     .card_asset(art)
+                    .hold_ms(430)
                     .title(event_card(n).0)
             }
             _ => continue,
@@ -338,7 +352,30 @@ pub(crate) fn presentation(events: &[GameEvent]) -> Option<Presentation> {
 pub(crate) fn print_reference() -> Value {
     json!(
         (0..CELLS)
-            .map(|c| json!({"name":NAMES[c],"detail":deed_text(c),"asset":cell_art(c)}))
+            .map(|c| {
+                let mut row = json!({"name":NAMES[c],"detail":deed_text(c),"asset":cell_art(c)});
+                if let Some(d) = deed(c) {
+                    row["price"] = json!(d.price);
+                    row["mortgage"] = json!(d.mortgage());
+                    match d.kind {
+                        Kind::Street {
+                            group,
+                            rents,
+                            building,
+                        } => {
+                            row["group"] = json!(group);
+                            row["rents"] = json!(rents);
+                            row["building"] = json!(building);
+                        }
+                        Kind::Rail => {
+                            row["rail"] =
+                                json!((1..=4).map(|n| rail_rent(c, n)).collect::<Vec<_>>());
+                        }
+                        Kind::Utility => {}
+                    }
+                }
+                row
+            })
             .collect::<Vec<_>>()
     )
 }

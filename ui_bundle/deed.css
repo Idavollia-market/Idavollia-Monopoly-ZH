@@ -1,0 +1,35 @@
+/* 地契页面和产权印章。票面上的金额全部使用可选择的文本。 */
+#inspection{container-type:inline-size;background:#fcf0d6;color:#402816;border:1px solid #d5b783;border-radius:10px;overflow:hidden;box-shadow:0 5px 8px #0009}
+#inspection nav{display:flex;border-bottom:1px solid #a27b41}
+#inspection nav button{padding:10px 4px;flex:1;border:0;border-radius:0;color:#3f372b;background:linear-gradient(#eddfc2,#dccca9);font:900 clamp(15px,6.2cqw,21px) var(--serif)}
+#inspection nav button[aria-pressed=true]{background:linear-gradient(#fff9e9,#f8e8be);box-shadow:inset 0 -3px #ad3921;color:#922710}
+.inspection-body{
+  position:relative;margin:5px;border:3px double #ae925d;border-radius:5px;isolation:isolate;
+  padding:5cqw 4cqw 3cqw;transform-origin:left;
+  background:radial-gradient(ellipse,#fff8e8fa,#fff1d3ee),var(--felt);
+  box-shadow:inset 0 0 0 2px #fdf1d2,inset 0 0 0 3px #b38f4e;
+}
+.inspection-body:before{position:absolute;inset:4px;content:"";border:1px dotted #98724299;border-radius:9px;pointer-events:none}
+#cell-title{width:89%;margin:auto;padding:2.2cqw 0;background:linear-gradient(110deg,#0f111054,#111c1e73),var(--ribbon);text-align:center;color:#fff7d9;font-size:clamp(17px,7.45cqw,29px);letter-spacing:.05em;line-height:1.2;box-shadow:inset 0 0 0 2px #78582c, inset 0 0 0 3px #f2d895;border-radius:8px}
+.vignette{position:relative;display:flex;justify-content:space-between;align-items:center;margin:3cqw 0 2cqw;gap:3cqw;min-height:27cqw}
+#holder{color:#6c3c1c;font:700 clamp(13px,5.1cqw,19px)/1.45 var(--serif);overflow-wrap:anywhere}
+#holder:empty{display:none}
+#art{flex:none;margin:auto;width:46%;text-align:center}
+#art img{display:block;margin:auto;max-width:100%;height:28cqw;object-fit:contain}
+.deed #art img{width:100%;height:30cqw;filter:grayscale(1) sepia(.8) saturate(2.6) hue-rotate(157deg);mix-blend-mode:multiply}
+#art .question{font-size:24cqw}
+#description{font:700 clamp(13px,5cqw,18px)/1.48 var(--serif);padding:2cqw 0;border-block:1px solid #bd9958}
+#description p{overflow-wrap:anywhere}
+.rate{display:grid;grid-template-columns:max-content 1fr;gap:2cqw;align-items:center;padding:1.05cqw .5cqw;line-height:1.24}
+.rate+.rate{border-top:1px solid #cfa97077}
+.rate b{justify-self:end;text-align:right;font:600 clamp(12px,4.8cqw,18px)/1.3 Georgia,serif;overflow-wrap:anywhere}
+.stamp{display:grid;place-content:center;width:23cqw;aspect-ratio:1;margin:3cqw 0 0 auto;border:1cqw double;border-radius:50%;text-align:center;color:#ad251d;transform:rotate(-8deg);opacity:.83;font:700 2.76cqw/1.6 var(--serif)}
+.stamp b{border-block:1px solid;font-size:4cqw}
+.stamp:before{content:"◆";font-size:3cqw}
+.inspection-body:after{content:"";position:absolute;bottom:3cqw;left:4cqw;background:url("./assets/wall.webp") left bottom/contain no-repeat;opacity:.22;width:49%;height:20cqw;filter:grayscale(1) sepia(.6);pointer-events:none}
+@container (max-width:235px){
+  .rate{font-size:12px;gap:4px}
+  .rate b{font:600 12px/1.25 Arial,sans-serif}
+  #cell-title{width:98%}
+  .vignette{margin:4px 0}
+}

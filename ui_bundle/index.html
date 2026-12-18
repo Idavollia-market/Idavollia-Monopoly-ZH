@@ -3,39 +3,64 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>地产大亨 · 大西洋城棋盘</title>
+  <title>地产大亨 · 中国城市典藏版</title>
   <link rel="stylesheet" href="./panel.css">
+  <link rel="stylesheet" href="./board.css">
+  <link rel="stylesheet" href="./deed.css">
 </head>
 <body>
   <main id="table" aria-label="地产大亨棋盘">
+
     <header class="mast">
-      <div><p id="round"></p><h1 id="prompt">地产大亨</h1></div>
-      <div class="bank"><span id="dice" role="img" aria-label="尚未掷骰"></span><span id="stock"></span></div>
+      <div class="brand"><span class="seal">山<br>河</span><h1>地产大亨<span> · 中国城市典藏版</span></h1><span id="round"></span></div>
+      <button id="zoom" type="button" aria-pressed="false">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M6 10h8"/><path class="plus" d="M10 6v8"/></svg>
+        <span>放大棋盘</span>
+      </button>
       <button id="open-wallet" type="button" aria-haspopup="dialog" aria-controls="wallet">
         <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 6h16v14H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h13v2"/><path d="M21 11h-6a2 2 0 0 0 0 4h6z"/></svg>
         个人物资
       </button>
     </header>
     <div class="layout">
+      <aside class="roster">
+        <section class="players" aria-label="席位与位置">
+          <h2>席位与位置 <small id="count"></small></h2>
+          <div id="seats"></div>
+        </section>
+        <section class="supply">
+          <h2>银行库存</h2>
+          <div id="stock"></div>
+          <div id="decks"></div>
+        </section>
+      </aside>
       <div class="board-column">
-        <div id="board" aria-label="四十格棋盘"></div>
+        <div id="board" aria-label="四十格棋盘">
+          <div class="center-print" aria-hidden="true">
+            <img class="deck" id="chest" data-anchor="pile:chest" src="./assets/fund.webp" alt="">
+            <img class="deck" id="chance" data-anchor="pile:chance" src="./assets/luck.webp" alt="">
+            <img id="title-art" src="./assets/board.webp" alt="">
+          </div>
+        </div>
       </div>
-      <aside>
-        <div class="report">
+      <aside class="controls">
+        <section class="turn">
+          <div class="turn-head"><h2>当前回合</h2><span id="dice" role="img" aria-label="尚未掷骰"></span></div>
+          <h3 id="prompt"></h3>
           <p id="summary" role="status"></p>
           <p id="route" hidden></p>
-        </div>
-        <button type="button" id="show-deal" hidden>查看交易</button>
-        <section id="actions" aria-label="当前操作"></section>
-        <output id="error" aria-live="polite"></output>
-        <section id="inspection" aria-label="地段与事件牌">
-          <nav aria-label="检视内容"><button id="show-space" type="button">地段</button><button id="show-event" type="button">最近事件牌</button></nav>
-          <div class="inspection-body"><div id="art" aria-hidden="true"></div><div><h2 id="cell-title"></h2><p id="holder"></p><p id="description"></p></div></div>
+          <button type="button" id="show-deal" hidden>查看交易</button>
+          <section id="actions" aria-label="当前操作"></section>
+          <output id="error" aria-live="polite"></output>
         </section>
-        <p id="decks"></p>
-        <section class="players" aria-label="席位与位置">
-          <h2>席位与位置</h2>
-          <div id="seats"></div>
+        <section id="inspection" aria-label="地段与事件牌">
+          <nav aria-label="检视内容"><button id="show-space" type="button">地契详情</button><button id="show-event" type="button">最近事件</button></nav>
+          <div class="inspection-body" data-anchor="instance:revealed">
+            <h2 id="cell-title"></h2>
+            <div class="vignette"><p id="holder"></p><div id="art" aria-hidden="true"></div></div>
+            <div id="description"></div>
+            <div class="stamp" aria-hidden="true"><b>地产大亨</b>中国城市典藏版</div>
+          </div>
         </section>
       </aside>
     </div>
@@ -65,6 +90,8 @@
   <script src="./sandbox.js"></script>
   <script src="./motion-scheduler.js"></script>
   <script src="./wallet.js"></script>
+  <script src="./board.js"></script>
+  <script src="./animations.js"></script>
   <script src="./panel.js"></script>
 </body>
 </html>

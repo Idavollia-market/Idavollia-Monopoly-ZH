@@ -19,7 +19,7 @@ function button(text, handler, cls) {
 }
 function paintCard(art, atlas, slot) {
   const rows = atlas === 'event' ? 8 : 5
-  art.style.aspectRatio = atlas === 'event' ? '278 / 164' : '236 / 264'
+  art.style.aspectRatio = atlas === 'event' ? '278 / 164' : '320 / 400'
   art.style.backgroundImage = 'url("./assets/'+atlas+'-atlas.webp")'
   art.style.backgroundSize = '800% '+(rows*100)+'%'
   art.style.backgroundPosition = (slot%8/7*100)+'% '+(Math.floor(slot/8)/(rows-1)*100)+'%'
