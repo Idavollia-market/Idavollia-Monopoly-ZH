@@ -138,11 +138,17 @@ impl Board {
             .people
             .iter()
             .map(|p| {
-                json!({
+                let mut data = json!({
                     "pos": p.pos, "jail": p.jail, "out": p.out, "token": p.token,
                     "passes": p.passes.len(), "skip_salary": p.skip_salary,
                     "held_passes": held_passes(p).map(|(_, label)| label).collect::<Vec<_>>()
-                })
+                });
+                data.as_object_mut().unwrap().retain(|key, value| {
+                    !value.is_null()
+                        && !(matches!(key.as_str(), "held_passes" | "passes") && p.passes.is_empty())
+                        && !(matches!(key.as_str(), "out" | "skip_salary") && value == false)
+                });
+                data
             })
             .collect::<Vec<_>>();
         let lots = self
@@ -170,9 +176,14 @@ impl Board {
                 .collect::<Vec<_>>()
         });
         let prompt = self.prompt();
-        json!({"summary":format!("{}　{prompt}",self.summary),"recent":self.summary,"prompt":prompt,"phase_label":self.stage.labels().1,"mode":self.mode.label(),"turn":self.turn,"dice":self.dice,
+        let mut data = json!({"summary":self.summary,"prompt":prompt,"phase_label":self.stage.labels().1,"mode":self.mode.label(),"turn":self.turn,"dice":self.dice,
+            "alive_ids":self.people.iter().filter(|p|!p.out).map(|p|&p.seat.actor_id).collect::<Vec<_>>(),
             "stock":self.stock(),"deck_counts":[self.decks[0].len(),self.decks[1].len()],"seats":seats,"lots":lots,
-            "last_face":self.last_card.map(face_asset),"last_text":self.last_card.map(|f|event_card(f).0),"standings":standings})
+            "last_event_id":self.last_card,"last_text":self.last_card.map(|f|event_card(f).0),"standings":standings});
+        data.as_object_mut().unwrap().retain(|key, value| {
+            !value.is_null() && !(key == "lots" && lots.is_empty())
+        });
+        data
     }
     fn private(&self, v: &ViewerContext) -> Value {
         let seat = self.mine(v);
@@ -209,13 +220,6 @@ impl Board {
         } else {
             vec![]
         }
-    }
-    /// AI 与真人读取同范围的数据，不传未来牌序或其他席位的现金。
-    pub fn context(&self, v: &ViewerContext) -> Value {
-        json!({"viewer_id":v.viewer_id,"phase":self.stage.labels().0,"round_num":self.round,
-            "players":self.people.iter().map(|p|&p.seat).collect::<Vec<_>>(),
-            "public_state":self.public(),"private_state":self.private(v),
-            "allowed_actions":self.offers_for(v).iter().map(Offer::wire).collect::<Vec<_>>()})
     }
     /// 棋盘通栏显示，物资与当前席位的标准动作并排，私密抽屉只接收获准条目。
     pub fn view(&self, v: ViewerContext) -> ProjectedView {

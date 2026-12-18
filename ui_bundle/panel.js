@@ -67,7 +67,7 @@ function markCells() {
     e.classList.toggle('picked', !!pick && payload[field[0]] === i)
   })
 }
-function ledger(i) { return frame.public_state.lots.find(row => row[0] === i) }
+function ledger(i) { return frame.public_state.lots?.find(row => row[0] === i) }
 function building(n) { return n < 0 ? '旅馆' : n > 0 ? n+' 房' : '空地' }
 function drawBoard() {
   const pub = frame.public_state
@@ -116,13 +116,13 @@ function renderSeats() {
 function renderInspector() {
   if (!frame) return
   const pub=frame.public_state, art=$('art')
-  $('show-event').disabled=!pub.last_face
+  $('show-event').disabled=!pub.last_event_id
   $('show-space').setAttribute('aria-pressed',String(!inspectEvent))
   $('show-event').setAttribute('aria-pressed',String(inspectEvent))
   let slot,atlas
-  if (inspectEvent && pub.last_face) {
-    const face=Number(pub.last_face.split('_')[1])
-    slot=face-86;atlas='event'
+  if (inspectEvent && pub.last_event_id) {
+    const face=pub.last_event_id
+    slot=({97:96,134:133,139:138}[face] ?? face)-86;atlas='event'
     $('cell-title').textContent=face>=120?'机会':'公益金'
     $('description').textContent=pub.last_text;$('holder').textContent=''
   } else {
@@ -215,7 +215,7 @@ function renderDice(values) {
 function render(actionsChanged) {
   const pub=frame.public_state
   $('round').textContent=(frame.phase==='setup'?'地产大亨':pub.mode)+' · 第 '+frame.round_num+' 轮'
-  $('prompt').textContent=pub.prompt;$('summary').textContent=pub.recent
+  $('prompt').textContent=pub.prompt;$('summary').textContent=pub.summary
   renderDice(pub.dice)
   $('stock').textContent='银行余 '+pub.stock[0]+' 房 · '+pub.stock[1]+' 旅馆'
   drawBoard();renderSeats();renderInspector()

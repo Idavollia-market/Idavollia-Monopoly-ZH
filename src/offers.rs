@@ -43,7 +43,7 @@ impl Field {
         if self.options.is_empty() {
             json!({"type":"integer","title":self.title,"minimum":self.min,"maximum":self.max,"examples":[self.example]})
         } else {
-            json!({"type":"integer","title":self.title,"oneOf":self.options.iter().map(|(v,title)|json!({"const":v,"title":title})).collect::<Vec<_>>()})
+            json!({"title":self.title,"oneOf":self.options.iter().map(|(v,title)|json!({"const":v,"title":title})).collect::<Vec<_>>()})
         }
     }
 }

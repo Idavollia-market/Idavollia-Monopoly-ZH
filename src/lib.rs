@@ -93,7 +93,7 @@ impl AtpPlugin for Monopoly {
             Err(msg) => ValidationResult::Invalid {
                 code: "illegal_action".into(),
                 message: msg.into(),
-                hint: None,
+                hint: Some("请按当前交易或建造选项核对地块编号、金额上下限与抵押状态。".into()),
             },
         })
     }
@@ -128,10 +128,6 @@ impl AtpPlugin for Monopoly {
     }
     fn project_view(&self, i: ProjectViewInput) -> Result<ProjectedView, AbiError> {
         Ok(board(&i.state.data)?.view(i.viewer))
-    }
-    fn extract_agent_context(&self, i: ExtractAgentContextInput) -> Result<Value, AbiError> {
-        let b = board(&i.state.data)?;
-        Ok(b.context(&i.viewer))
     }
     fn project_presentation(
         &self,

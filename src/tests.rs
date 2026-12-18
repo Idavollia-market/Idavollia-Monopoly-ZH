@@ -388,8 +388,10 @@ fn projections_and_motion_do_not_disclose_decks_cash_or_negotiations() {
         ("p1", ViewerAccess::Spectator),
     ] {
         let v = watcher(id, access);
-        let projected = b.view(v.clone());
-        let ctx = b.context(&v);
+        let projected = b.view(v);
+        assert!(projected.public_state.get("standings").is_none());
+        assert!(projected.public_state["alive_ids"].is_array());
+        assert!(projected.public_state.get("recent").is_none());
         assert_eq!(projected.public_state["phase_label"], "起草交易");
         assert_eq!(projected.public_state["seats"][0]["passes"], 2);
         assert!(projected.private_state.get("passes").is_none());
@@ -418,9 +420,12 @@ fn projections_and_motion_do_not_disclose_decks_cash_or_negotiations() {
                     .unwrap()
                     .contains("123456789")
             );
-            assert!(!ctx.to_string().contains("123456789"));
         }
     }
+    let gm_view = b.view(watcher("gm", ViewerAccess::GameMaster));
+    assert_eq!(gm_view.private_state["balances"][0], 123456789);
+    assert!(gm_view.private_state.get("deal").is_some());
+    assert!(gm_view.allowed_actions.is_empty());
     act(&mut b, "propose", json!({"cash":73}));
     assert_eq!(
         b.view(watcher("p2", ViewerAccess::Player)).private_state["deal"]["cash"],
@@ -526,7 +531,7 @@ fn holdings_follow_their_owner_across_turns_and_update_after_using_a_pass() {
             assert!(table[2].shown.is_empty());
             let labels: Vec<_> = hand[1..].iter().map(|card| &card.alt).collect();
             assert_eq!(
-                b.context(&viewer)["public_state"]["seats"][1]["held_passes"],
+                view.public_state["seats"][1]["held_passes"],
                 json!(labels)
             );
         }
