@@ -450,7 +450,7 @@ fn opening_has_only_one_board_and_keeps_mode_selection() {
     assert_eq!(view.allowed_actions[0].action_type, "start");
     assert!(matches!(
         view.ui_directives.as_slice(),
-        [UiDirective::NamedSandboxPanel { panel_id }, UiDirective::ActionBar,
+        [UiDirective::NamedSandboxPanel { panel_id },
          UiDirective::SecretDrawer { .. }] if panel_id == "board"
     ));
     let observer = b.view(watcher("public", ViewerAccess::Spectator));
@@ -489,7 +489,6 @@ fn single_board_keeps_actions_and_private_drawer_without_table() {
         if id == "p2" {
             assert!(v.allowed_actions.iter().any(|a| a.action_type == "decline"));
             assert!(v.allowed_actions.iter().any(|a| a.action_type == "accept"));
-            expected.push("action_bar");
         } else {
             assert!(v.allowed_actions.is_empty());
         }

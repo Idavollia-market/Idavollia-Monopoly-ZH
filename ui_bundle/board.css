@@ -72,9 +72,25 @@
 .west.vertical .pieces{left:100%}
 .east.vertical .pieces{right:100%}
 .corner .pieces{inset:25% 3% 2%}
-.horizontal.offset .pieces{height:6.1cqw}
-.north.offset .pieces{top:calc(100% + 7.4cqw)}
-.south.offset .pieces{bottom:calc(100% + 7.4cqw)}
+/* 转弯处两条内沿会相交。两侧各一格固定使用本格的插画区，空格也保留相同的动画坐标。 */
+.beside-corner:has(.piece) .street img{visibility:hidden}
+.vertical.beside-corner .pieces{width:5cqw;height:100%;top:0}
+.west.beside-corner .pieces{left:auto;right:2.25cqw}
+.vertical.beside-corner:has(.piece) .long-name b{font-size:1.36cqw}
+.east.beside-corner .pieces{right:auto;left:2.25cqw}
+.east.beside-corner:has(.piece) .street{grid-template-columns:minmax(0,.85fr) 1fr}
+.east.beside-corner:has(.piece) .street img{grid-column:1}
+.horizontal.beside-corner .pieces{height:5.1cqw}
+.north.beside-corner .pieces{top:auto;bottom:2cqw}
+.south.beside-corner .pieces{bottom:auto;top:2cqw}
+.horizontal.beside-corner:has(.piece) .street{
+  display:grid;grid-template-columns:auto auto;justify-content:space-evenly;justify-items:center;
+  align-content:center;gap:.1cqw 0
+}
+.horizontal.beside-corner:has(.piece) .street img{display:none}
+.horizontal.beside-corner:has(.piece) .street b{grid-column:1/3;grid-row:2}
+.north.beside-corner:has(.piece) .street{padding-bottom:7.1cqw}
+.south.beside-corner:has(.piece) .street{padding-top:7.1cqw}
 .corner:has(.piece) .tile img{visibility:hidden}
 .corner:has(.piece) .tile b{position:absolute;top:3%;font-size:1.85cqw}
 .piece,.flyer{width:100%;height:100%;max-width:6.4cqw;max-height:6.4cqw;object-fit:contain;filter:drop-shadow(0 1px 1px #fff5ce) drop-shadow(0 3px 2px #251a1088)}

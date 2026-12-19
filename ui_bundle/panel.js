@@ -1,6 +1,6 @@
 /**
  * 地产大亨沙盒棋盘。只使用宿主投影绘制棋子、产权和可用操作，卡面速查只供检视。
- * 读档、切换视角与动画跳过只刷新显示。所有提交都绑定收到的阶段序号。
+ * 读档、切换视角与动画跳过只刷新显示。所有草稿都绑定收到的阶段序号。
  */
 'use strict'
 
@@ -57,6 +57,7 @@ function createBoard() {
     e.style.gridColumn=[11-k,1,1+k,11][side]
     e.style.gridRow=[11,11-k,1,1+k][side]
     e.classList.add(!k?'corner':side%2?'vertical':'horizontal')
+    if (k===1 || k===9) e.classList.add('beside-corner')
     e.classList.add(['south','west','north','east'][side])
     e.append(tile(i))
     $('board').append(e)
@@ -100,9 +101,6 @@ function drawBoard() {
     cell.append(pieces)
     cell.title = labels.join(' · ');cell.setAttribute('aria-label',cell.title)
   })
-  for (const [top,side] of [[1,39],[9,11],[21,19],[29,31]]) {
-    cells[top].classList.toggle('offset',Boolean(cells[side].querySelector('.piece')))
-  }
   markCells()
 }
 function renderSeats() {
@@ -157,7 +155,7 @@ function renderActions() {
       else submit(a.action_type,{})
     },a===available[0]?'primary':'')
     b.dataset.action=a.action_type
-    b.disabled=!!pending
+    b.disabled=boardDraft.busy
     if (a.action_type===selectedAction) b.setAttribute('aria-pressed','true')
     if (bankActions.has(a.action_type)) more.append(b)
     else if (!(hasFields && a.action_type===selectedAction)) quick.append(b)
@@ -172,7 +170,7 @@ function renderActions() {
       const grid=element('div',null,'token-grid')
       for (const o of spec.oneOf) {
         const b=button(o.title,()=>{payload[key]=o.const;renderActions()})
-        b.disabled=!!pending;b.classList.toggle('on',payload[key]===o.const);b.prepend(tokenImage(o.const));grid.append(b)
+        b.disabled=boardDraft.busy;b.classList.toggle('on',payload[key]===o.const);b.prepend(tokenImage(o.const));grid.append(b)
       }
       form.append(grid);continue
     }
@@ -181,7 +179,7 @@ function renderActions() {
     if (spec.oneOf) {
       for (const o of spec.oneOf) {const opt=element('option',o.title);opt.value=o.const;input.append(opt)}
     } else {input.type='number';input.step='1';input.min=spec.minimum;input.max=spec.maximum}
-    input.value=payload[key];input.disabled=!!pending
+    input.value=payload[key];input.disabled=boardDraft.busy
     input.addEventListener('input',()=>{
       payload[key]=input.value===''?null:Number(input.value)
       if ((key==='asset'||key==='site') && spaces[payload[key]]) {selectedCell=payload[key];inspectEvent=false;renderInspector()}
@@ -201,7 +199,7 @@ function renderActions() {
     submit(current.action_type,payload)
   },'primary')
   confirm.dataset.action=current.action_type
-  confirm.disabled=!!pending;form.append(confirm);container.append(form)
+  confirm.disabled=boardDraft.busy;form.append(confirm);container.append(form)
 }
 const pips = [[], [5], [1,9], [1,5,9], [1,3,7,9], [1,3,5,7,9], [1,3,4,6,7,9]]
 function renderDice(values) {
@@ -258,12 +256,24 @@ const submit = connectPanel('board', (message, {previous, viewerChanged, phaseCh
     inspectEvent = Boolean(presentation?.cues?.some(c => c.kind === 'draw'))
   }
   scheduler.preempt()
+  const firstMove = presentation?.cues?.find(c => c.kind === 'move')
+  const previousPawn = firstMove && findPawn(firstMove)
+  const start = previousPawn && previousPawn.closest('.space').dataset.instanceId === firstMove.from.id
+    ? pawnBox(previousPawn) : null
   render(actionsChanged)
   if (phaseChanged) revealCell(selectedCell)
   syncWallet(viewerChanged)
   const playbackSpeed = Number.isFinite(message.speed) && message.speed > 0 ? message.speed : 1
   scheduler.setSpeed(playbackSpeed)
-  const firstMove = presentation?.cues?.find(c => c.kind === 'move')
-  if (firstMove) track = ghostAt(firstMove)
+  if (firstMove) track = ghostAt(firstMove,start)
   if (!scheduler.schedule(presentation)) cleanMotion()
-}, () => { renderActions(); markCells(); renderDeal() })
+}, state => {
+  const action = offer(state.action_type)
+  if (action && state.payload && fields(action).length) {
+    choose(action)
+    Object.assign(payload, state.payload)
+  }
+  renderActions()
+  markCells()
+  renderDeal()
+})

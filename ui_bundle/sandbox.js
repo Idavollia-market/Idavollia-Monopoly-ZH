@@ -3,7 +3,7 @@
 
 const $ = id => document.getElementById(id)
 const spaces = window.MonopolySpaces
-let frame, readOnly = true, pending = null
+let frame, readOnly = true, boardDraft
 
 function element(tag, text, cls) {
   const e = document.createElement(tag)
@@ -26,7 +26,7 @@ function paintCard(art, atlas, slot) {
 }
 
 function offer(id) { return frame?.allowed_actions.find(a => a.action_type === id) }
-function actionable() { return frame && !readOnly && !pending && frame.allowed_actions.length > 0 }
+function actionable() { return frame && !readOnly && !boardDraft.busy && frame.allowed_actions.length > 0 }
 
 function isTradeReply(action) {
   return action.action_type === 'accept' || action.action_type === 'decline'
@@ -35,7 +35,11 @@ function isTradeReply(action) {
 // 先注册监听再通知宿主就绪。重新挂载后的首帧从宿主恢复，不向同屏的其他面板借状态。
 function connectPanel(panelId, onView, onActionState) {
   const root = document.querySelector('main')
-  let serial = 0, lastHeight = 0
+  let lastHeight = 0
+  boardDraft = window.connectDraft((state, message) => {
+    $('error').textContent = message
+    onActionState(state)
+  })
   function resize() {
     const height = Math.ceil(root.getBoundingClientRect().height)
     if (height > 0 && height !== lastHeight) {
@@ -56,30 +60,14 @@ function connectPanel(panelId, onView, onActionState) {
         JSON.stringify(next.allowed_actions) !== JSON.stringify(previous.allowed_actions)
       frame = next
       readOnly = nextReadOnly
-      if (viewerChanged || readOnly || (phaseChanged && pending?.accepted)) pending = null
       if (phaseChanged || readOnly) $('error').textContent = ''
       onView(data, {previous, viewerChanged, phaseChanged, actionsChanged})
       resize()
-    } else if (data.type === 'action_result' && pending && data.request_id === pending.id) {
-      // 宿主可能先推送新投影，再完成上一笔提交。两者都到齐后才能提交下一步。
-      const samePhase = frame.phase_seq === pending.phaseSeq
-      if (data.ok && samePhase) {
-        pending.accepted = true
-        return
-      }
-      pending = null
-      if (!data.ok && samePhase) $('error').textContent = data.error || '提交失败，请重新选择'
-      onActionState()
     }
   })
   parent.postMessage({type:'ready'}, '*')
   return (actionType, payload) => {
     if (!actionable() || !offer(actionType)) return
-    const id = panelId + '-' + (++serial)
-    pending = {id, phaseSeq:frame.phase_seq, accepted:false}
-    $('error').textContent = ''
-    parent.postMessage({type:'action_submit', request_id:id, action_type:actionType,
-      payload:{...payload}, expected_phase_seq:frame.phase_seq}, '*')
-    onActionState()
+    boardDraft.update(actionType, { ...payload })
   }
 }

@@ -1,7 +1,7 @@
 schema_version: "1.2"
 plugin_id: monopoly_zh
 name: 地产大亨
-version: "0.4.0"
+version: "0.4.2"
 engine_api_version: "^2.0"
 author: AI Tabletop Engine contributors
 license: "代码 MIT，原游戏与原图归各自权利人"

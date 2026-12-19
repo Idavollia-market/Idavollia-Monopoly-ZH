@@ -73,9 +73,6 @@
       "component": "sandbox_panel"
     },
     {
-      "component": "action_bar"
-    },
-    {
       "component": "secret_drawer"
     }
   ],

@@ -17,9 +17,26 @@ function cleanMotion() {
   track=null
   $('playback').hidden=true
 }
-function ghostAt(move) {
+function findPawn(move) {
+  return [...$('board').querySelectorAll('.piece')].find(el=>el.dataset.instanceId===move.subject.id)
+}
+// 记录相对于棋盘内框的百分比，缩放或滚动后仍与格子对齐。
+function pawnBox(node) {
   const board=$('board')
-  const real=[...board.querySelectorAll('.piece')].find(el=>el.dataset.instanceId===move.subject.id)
+  const r=node.getBoundingClientRect(),origin=board.getBoundingClientRect()
+  const x=100/(origin.width-2*board.clientLeft),y=100/(origin.height-2*board.clientTop)
+  return {
+    left:(r.left+r.width/2-origin.left-board.clientLeft)*x,
+    top:(r.top+r.height/2-origin.top-board.clientTop)*y,
+    width:r.width*x,height:r.height*y
+  }
+}
+function pawnStyle(box) {
+  return {left:box.left+'%',top:box.top+'%',width:box.width+'%',height:box.height+'%'}
+}
+function ghostAt(move,start) {
+  const board=$('board')
+  const real=findPawn(move)
   if (!real) return null
   real.classList.add('travelling')
   const ghost=real.cloneNode()
@@ -27,32 +44,28 @@ function ghostAt(move) {
   ghost.alt=''
   delete ghost.dataset.instanceId
   board.append(ghost)
-  const at=anchor=>{
-    const slot=cells[Number(anchor.id.slice(5))].querySelector('.pieces')
-    const r=slot.getBoundingClientRect(),origin=board.getBoundingClientRect()
-    return {left:r.left+r.width/2-origin.left-board.clientLeft,top:r.top+r.height/2-origin.top-board.clientTop}
-  }
-  const start=at(move.from)
-  ghost.style.left=start.left+'px'
-  ghost.style.top=start.top+'px'
-  return {ghost,at}
+  const at=anchor=>pawnBox(cells[Number(anchor.id.slice(5))].querySelector('.pieces'))
+  const current=start || at(move.from)
+  Object.assign(ghost.style,pawnStyle(current))
+  return {ghost,at,current,real}
 }
 function hop(move,duration) {
   if (!track) return
-  const {ghost,at}=track
-  const points=[move.from,...(move.via||[]),move.to].map(at)
+  const {ghost,at,current,real}=track
+  // 多人同格时落到自己的格内位置。抽牌等连续移动从上一步落点继续。
+  const end=real.closest('.space').dataset.instanceId===move.to.id ? pawnBox(real) : at(move.to)
+  const points=[current,...(move.via||[]).map(at),end]
   const frames=[]
   // 每个途经格都是一次落地，跨越起点、倒退和入狱路径均来自引擎。
   for (const [j,p] of points.entries()) {
     if (j>0) {
       const prev=points[j-1]
-      frames.push({left:(prev.left+p.left)/2+'px',top:(prev.top+p.top)/2-13+'px',scale:1.07,easing:'ease-in'})
+      frames.push({left:(prev.left+p.left)/2+'%',top:(prev.top+p.top)/2-1.8+'%',scale:1.07,easing:'ease-in'})
     }
-    frames.push({left:p.left+'px',top:p.top+'px',scale:1,easing:'ease-out'})
+    frames.push({...pawnStyle(p),scale:1,easing:'ease-out'})
   }
-  const end=frames.at(-1)
-  ghost.style.left=end.left
-  ghost.style.top=end.top
+  track.current=end
+  Object.assign(ghost.style,pawnStyle(end))
   playEffect(ghost,frames,duration)
 }
 function flyBetween(node,from,to,duration,flip) {

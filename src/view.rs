@@ -207,9 +207,6 @@ impl Board {
         let mut ui = vec![UiDirective::NamedSandboxPanel {
             panel_id: "board".into(),
         }];
-        if !offers.is_empty() {
-            ui.push(UiDirective::ActionBar);
-        }
         let mut entries = vec![];
         if let Some(n) = private["cash"].as_i64() {
             entries.push(SecretEntry {

@@ -22,6 +22,7 @@ function tile(i) {
   const label=element('span',null,'tile '+(special[i] || 'street'))
   if (group!=null) {
     label.style.setProperty('--district',districtColors[group])
+    if (name.length>5) label.classList.add('long-name')
     label.append(element('span',name.slice(0,2),'city'),element('b',name.slice(2)))
   } else {
     label.append(element('b',name))
