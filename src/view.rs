@@ -75,8 +75,6 @@ impl Board {
     fn prompt(&self) -> String {
         let name = self.actor().map(|p| self.name(p)).unwrap_or("");
         match &self.stage {
-            Stage::Setup => format!("{name} 选择玩法"),
-            Stage::Pawn(_) => format!("{name} 选择棋子"),
             Stage::Roll => format!("{name} 掷骰或办理银行业务"),
             Stage::End => format!("{name} 可经营资产或结束回合"),
             Stage::Buy(c) => format!(

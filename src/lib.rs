@@ -59,7 +59,46 @@ impl AtpPlugin for Monopoly {
                 display_name: p.display_name,
             })
             .collect();
-        let b = Board::new(input.room_id, seats, rng);
+        let mut b = Board::new(input.room_id, seats, rng);
+        let invalid = || AbiError::new("invalid_config", "玩法或棋子分配无效");
+        let mode = match input.config.get("mode").map_or(Some(0), Value::as_u64) {
+            Some(0) => state::Mode::Classic,
+            Some(1) => state::Mode::Short,
+            Some(n @ (8 | 16 | 32)) => state::Mode::Timed(n as u32),
+            _ => return Err(invalid()),
+        };
+        // 无等候房的模拟对局按座号分配，不消耗决定先手或地契的随机流。
+        let rows = input
+            .config
+            .get("__atp_seats")
+            .map(|data| {
+                data.as_array()
+                    .filter(|v| v.len() == b.people.len())
+                    .ok_or_else(invalid)
+            })
+            .transpose()?;
+        let mut taken = BTreeSet::new();
+        for (index, player) in b.people.iter_mut().enumerate() {
+            let token = if let Some(rows) = rows {
+                let key = rows[index]["pawn"].as_str().ok_or_else(invalid)?;
+                (0..catalog::TOKENS.len())
+                    .find(|n| key == format!("pawn_{n}"))
+                    .ok_or_else(invalid)?
+            } else {
+                index
+            };
+            if !taken.insert(token) {
+                return Err(invalid());
+            }
+            player.token = Some(token);
+        }
+        let mut events = vec![NewEvent {
+            event_type: "game_created".into(),
+            actor_id: None,
+            payload: json!({"summary":b.summary}),
+            visibility: VisibilityScope::Public,
+        }];
+        b.start_game(mode, rng, &mut events);
         let identities = b
             .people
             .iter()
@@ -79,12 +118,7 @@ impl AtpPlugin for Monopoly {
                 data: encode(&b)?,
                 identities,
             },
-            events: vec![NewEvent {
-                event_type: "game_created".into(),
-                actor_id: None,
-                payload: json!({"summary":b.summary}),
-                visibility: VisibilityScope::Public,
-            }],
+            events,
         })
     }
     fn validate_action(&self, i: ValidateActionInput) -> Result<ValidationResult, AbiError> {

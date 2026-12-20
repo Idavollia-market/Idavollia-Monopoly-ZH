@@ -69,8 +69,6 @@ pub(crate) struct Deal {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 /// 一次只向一个席位开放的局面决策。
 pub(crate) enum Stage {
-    Setup,
-    Pawn(Seat),
     Roll,
     End,
     Buy(usize),
@@ -95,8 +93,6 @@ impl Stage {
     /// 协议使用稳定标识；中文名称随投影传给没有安装本包的席位。
     pub fn labels(&self) -> (&'static str, &'static str) {
         match self {
-            Self::Setup => ("setup", "选择玩法"),
-            Self::Pawn(_) => ("pawn", "选择棋子"),
             Self::Roll => ("roll", "掷骰"),
             Self::End => ("end_turn", "回合经营"),
             Self::Buy(_) => ("purchase", "购地"),
@@ -197,7 +193,7 @@ impl Board {
             cards.into()
         });
         let summary = format!(
-            "{} 掷出最高点，选择玩法。每席起始资金 1500。",
+            "{} 掷出最高点，取得先手。每席起始资金 1500。",
             people[start].seat.display_name
         );
         Self {
@@ -211,7 +207,7 @@ impl Board {
             round: 1,
             doubles: 0,
             dice: [0, 0],
-            stage: Stage::Setup,
+            stage: Stage::Roll,
             todo: VecDeque::new(),
             last_card: None,
             summary,
@@ -222,10 +218,7 @@ impl Board {
     }
     pub fn actor(&self) -> Option<Seat> {
         Some(match &self.stage {
-            Stage::Pawn(p)
-            | Stage::Desk(p)
-            | Stage::Transfer { seat: p, .. }
-            | Stage::Debt { from: p, .. } => *p,
+            Stage::Desk(p) | Stage::Transfer { seat: p, .. } | Stage::Debt { from: p, .. } => *p,
             Stage::Auction(a) => a.actor,
             Stage::Draft(d) => d.from,
             Stage::Reply(d) => d.to,
@@ -277,16 +270,12 @@ impl Board {
                 }
             }
         }
-        self.stage = Stage::Pawn(self.start);
+        self.stage = Stage::Roll;
         self.announce(
             events,
             "game_started",
             Some(self.turn),
-            format!(
-                "{}开始，由 {} 先选棋子。",
-                mode.label(),
-                self.name(self.turn)
-            ),
+            format!("{}开始，由 {} 先掷骰。", mode.label(), self.name(self.turn)),
         );
     }
     pub fn buildings(&self, cell: usize) -> (usize, usize) {

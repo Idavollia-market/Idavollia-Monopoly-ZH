@@ -37,30 +37,6 @@ impl Board {
         let index = |key: &str| data[key].as_u64().expect("已校验枚举") as usize;
         let mut events = vec![];
         match id {
-            "start" => {
-                let m = match index("mode") {
-                    0 => Mode::Classic,
-                    1 => Mode::Short,
-                    n => Mode::Timed(n as u32),
-                };
-                self.start_game(m, rng, &mut events);
-            }
-            "pawn" => {
-                let token = index("token");
-                self.people[p].token = Some(token);
-                let q = (p + 1) % self.people.len();
-                self.stage = if q == self.start {
-                    Stage::Roll
-                } else {
-                    Stage::Pawn(q)
-                };
-                self.announce(
-                    &mut events,
-                    "pawn_chosen",
-                    Some(p),
-                    format!("{} 选择了{}。", self.name(p), TOKENS[token]),
-                );
-            }
             "roll" => self.roll(rng, &mut events),
             "end" => self.next_turn(&mut events),
             "bail" => {

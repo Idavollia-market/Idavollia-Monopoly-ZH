@@ -442,12 +442,12 @@ fn projections_and_motion_do_not_disclose_decks_cash_or_negotiations() {
     assert!(view::presentation(&[]).is_none());
 }
 #[test]
-fn opening_has_only_one_board_and_keeps_mode_selection() {
+fn opening_has_one_board_and_rolls_immediately() {
     let game = Monopoly.init_game(initial(2), &mut Seed(7)).unwrap();
     let b = board(&game.state.data).unwrap();
     let actor = &b.people[b.actor().unwrap()].seat.actor_id;
     let view = b.view(watcher(actor, ViewerAccess::Player));
-    assert_eq!(view.allowed_actions[0].action_type, "start");
+    assert_eq!(view.allowed_actions[0].action_type, "roll");
     assert!(matches!(
         view.ui_directives.as_slice(),
         [UiDirective::NamedSandboxPanel { panel_id },
@@ -560,17 +560,10 @@ fn fallback_games_finish_identically_at_both_seat_bounds() {
         for seed in 1..=5 {
             let play = || {
                 let mut rng = Seed(seed);
-                let mut b = board(
-                    &Monopoly
-                        .init_game(initial(count), &mut rng)
-                        .unwrap()
-                        .state
-                        .data,
-                )
-                .unwrap();
-                let first = b.people[b.start].seat.actor_id.clone();
-                b.apply(&first, &cmd("start", json!({"mode":8})), &mut rng)
-                    .unwrap();
+                let mut input = initial(count);
+                input.config = json!({"mode":8});
+                let mut b =
+                    board(&Monopoly.init_game(input, &mut rng).unwrap().state.data).unwrap();
                 for _ in 0..900 {
                     if b.outcome.is_some() {
                         break;
@@ -690,4 +683,40 @@ fn sandbox_reference_agrees_with_engine() {
         let got: Value = serde_json::from_str(data.trim().trim_end_matches(';')).unwrap();
         assert_eq!(expected, got);
     }
+}
+
+#[test]
+fn lobby_tokens_are_unique_and_independent_of_first_roll() {
+    let run = |config: Value| {
+        let mut input = initial(2);
+        input.config = config;
+        Monopoly
+            .init_game(input, &mut Seed(13))
+            .map(|result| board(&result.state.data).unwrap())
+    };
+    let b = run(json!({"mode":1,"__atp_seats":[{"pawn":"pawn_18"},{"pawn":"pawn_2"}]})).unwrap();
+    assert_eq!(b.start, run(json!({})).unwrap().start);
+    assert_eq!([b.people[0].token, b.people[1].token], [Some(18), Some(2)]);
+    assert_eq!(b.lots.iter().filter(|l| l.owner.is_some()).count(), 4);
+    assert!(matches!(b.stage, Stage::Roll));
+    for bad in ["pawn_18", "pawn_19", "foo"] {
+        assert!(run(json!({"__atp_seats":[{"pawn":"pawn_18"},{"pawn":bad}]})).is_err());
+    }
+    let eight = board(
+        &Monopoly
+            .init_game(initial(8), &mut Seed(1))
+            .unwrap()
+            .state
+            .data,
+    )
+    .unwrap();
+    assert_eq!(
+        eight
+            .people
+            .iter()
+            .filter_map(|p| p.token)
+            .collect::<std::collections::BTreeSet<_>>()
+            .len(),
+        8
+    );
 }

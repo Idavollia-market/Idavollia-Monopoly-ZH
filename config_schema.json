@@ -1,0 +1,146 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "mode"
+  ],
+  "properties": {
+    "mode": {
+      "title": "玩法",
+      "type": "integer",
+      "default": 0,
+      "oneOf": [
+        {
+          "const": 0,
+          "title": "经典局",
+          "description": "最后一位未破产者获胜。"
+        },
+        {
+          "const": 1,
+          "title": "短局",
+          "description": "开局每人购入两张地契，三房可升旅馆，第二人破产时按资产结算。"
+        },
+        {
+          "const": 8,
+          "title": "约定 8 轮",
+          "description": "开局每人购入两张地契，完成 8 轮后按资产结算。"
+        },
+        {
+          "const": 16,
+          "title": "约定 16 轮",
+          "description": "开局每人购入两张地契，完成 16 轮后按资产结算。"
+        },
+        {
+          "const": 32,
+          "title": "约定 32 轮",
+          "description": "开局每人购入两张地契，完成 32 轮后按资产结算。"
+        }
+      ]
+    }
+  },
+  "x-seat-options": [
+    {
+      "id": "pawn",
+      "title": "棋子",
+      "exclusive": true,
+      "allocation": "random",
+      "options": [
+        {
+          "id": "pawn_0",
+          "name": "熊猫",
+          "image": "pawn_0"
+        },
+        {
+          "id": "pawn_1",
+          "name": "金虎",
+          "image": "pawn_1"
+        },
+        {
+          "id": "pawn_2",
+          "name": "玉兔",
+          "image": "pawn_2"
+        },
+        {
+          "id": "pawn_3",
+          "name": "青龙",
+          "image": "pawn_3"
+        },
+        {
+          "id": "pawn_4",
+          "name": "赤狐",
+          "image": "pawn_4"
+        },
+        {
+          "id": "pawn_5",
+          "name": "灵猴",
+          "image": "pawn_5"
+        },
+        {
+          "id": "pawn_6",
+          "name": "仙鹤",
+          "image": "pawn_6"
+        },
+        {
+          "id": "pawn_7",
+          "name": "牦牛",
+          "image": "pawn_7"
+        },
+        {
+          "id": "pawn_8",
+          "name": "福猫",
+          "image": "pawn_8"
+        },
+        {
+          "id": "pawn_9",
+          "name": "孔雀",
+          "image": "pawn_9"
+        },
+        {
+          "id": "pawn_10",
+          "name": "福猪",
+          "image": "pawn_10"
+        },
+        {
+          "id": "pawn_11",
+          "name": "梅花鹿",
+          "image": "pawn_11"
+        },
+        {
+          "id": "pawn_12",
+          "name": "绵羊",
+          "image": "pawn_12"
+        },
+        {
+          "id": "pawn_13",
+          "name": "麒麟",
+          "image": "pawn_13"
+        },
+        {
+          "id": "pawn_14",
+          "name": "雄鸡",
+          "image": "pawn_14"
+        },
+        {
+          "id": "pawn_15",
+          "name": "骏马",
+          "image": "pawn_15"
+        },
+        {
+          "id": "pawn_16",
+          "name": "灵蛇",
+          "image": "pawn_16"
+        },
+        {
+          "id": "pawn_17",
+          "name": "金鼠",
+          "image": "pawn_17"
+        },
+        {
+          "id": "pawn_18",
+          "name": "福犬",
+          "image": "pawn_18"
+        }
+      ]
+    }
+  ]
+}

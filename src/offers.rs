@@ -125,30 +125,6 @@ impl Board {
         let cash = self.people[p].cash;
         let mut out = vec![];
         match &self.stage {
-            Stage::Setup => {
-                let modes = vec![
-                    (0, "经典局 · 最后一位未破产者胜".into()),
-                    (1, "短局 · 第二位玩家破产时结算".into()),
-                    (8, "约定 8 轮".into()),
-                    (16, "约定 16 轮".into()),
-                    (32, "约定 32 轮".into()),
-                ];
-                out.push(
-                    Offer::new("start", "选择玩法").with(Field::options("mode", "玩法", modes)),
-                );
-            }
-            Stage::Pawn(_) => {
-                let choices = [
-                    10, 4, 5, 9, 12, 15, 16, 17, 0, 1, 2, 3, 6, 7, 8, 11, 13, 14, 18,
-                ]
-                .into_iter()
-                .filter(|&i| !self.people.iter().any(|v| v.token == Some(i)))
-                .map(|i| (i as Money, TOKENS[i].into()))
-                .collect();
-                out.push(
-                    Offer::new("pawn", "选择棋子").with(Field::options("token", "棋子", choices)),
-                );
-            }
             Stage::Roll => {
                 out.push(Offer::new(
                     "roll",
