@@ -2,6 +2,7 @@
 
 use crate::{catalog::*, state::*};
 use plugin_sdk::abi::NewEvent;
+use serde_json::Value;
 
 pub(crate) fn asset_name(n: usize) -> String {
     if n < CELLS {
@@ -184,6 +185,62 @@ impl Board {
                 }
             ),
         );
+    }
+    pub fn turn_purchase(&self, p: Seat) -> Option<(Seat, usize, Money)> {
+        if !matches!(self.stage, Stage::End) || p != self.turn {
+            return None;
+        }
+        self.suggested_purchase(p)
+    }
+    /// 按实际库存逐项核销，同名出狱卡可重复，单张地契不可重复。
+    pub fn parse_deal(&self, from: Seat, data: &Value) -> Result<Deal, &'static str> {
+        // 席位和金额先由当前动作规格检查，不能用索价探测对手余额。
+        let to = data["seat"].as_u64().unwrap() as Seat;
+        let cash = data["cash"].as_i64().unwrap();
+        let assets = |owner, key: &str| {
+            let mut available = self.assets(owner);
+            let mut ids = vec![];
+            if let Some(value) = data.get(key) {
+                let list = value
+                    .as_str()
+                    .filter(|s| s.chars().count() <= 512)
+                    .ok_or("请填写有效资产清单")?;
+                for name in list
+                    .split(['、', ',', '，'])
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                {
+                    let index = available
+                        .iter()
+                        .position(|&id| asset_name(id) == name || id.to_string() == name)
+                        .ok_or("请核对资产名称、归属、数量及同组建筑")?;
+                    ids.push(available.remove(index));
+                }
+            }
+            ids.sort_unstable();
+            Ok::<_, &'static str>(ids)
+        };
+        let give = assets(from, "give")?;
+        let take = assets(to, "take")?;
+        if give.is_empty() && take.is_empty() {
+            return Err("请至少选择一张地契或出狱卡");
+        }
+        let counters = if let Stage::Reply(old) = &self.stage {
+            if old.take == give && old.give == take && old.cash == -cash {
+                return Err("请修改金额或资产后再还价");
+            }
+            old.counters + 1
+        } else {
+            0
+        };
+        Ok(Deal {
+            from,
+            to,
+            give,
+            take,
+            cash,
+            counters,
+        })
     }
     /// 以公开产权寻找有助集齐色组的现金报价，收件人保留拒绝权。
     pub fn suggested_purchase(&self, buyer: Seat) -> Option<(Seat, usize, Money)> {

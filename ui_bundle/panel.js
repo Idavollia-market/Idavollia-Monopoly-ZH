@@ -138,15 +138,28 @@ function renderSeats() {
     if (!reduceMotion()) current.animate([{filter:'brightness(1.4)'},{filter:'brightness(1)'}],{duration:300})
   }
 }
-const bankActions=new Set(['sell','sell_group','mortgage','redeem','desk','trade','build'])
+const bankActions=new Set(['sell','sell_group','mortgage','redeem','desk','build'])
 function renderActions() {
   const container=$('actions')
   container.replaceChildren()
   const available = frame.allowed_actions.filter(a => !isTradeReply(a))
   if (readOnly || !available.length) return
   const quick=element('div',null,'quick'), bank=element('details'), more=element('div',null,'more')
-  bank.append(element('summary','银行与交易'),more)
+  bank.append(element('summary','银行业务'),more)
   for (const a of available) {
+    if (a.action_type==='trade') {
+      const start=button(a.label,()=>openTrade())
+      start.dataset.action='trade'
+      start.disabled=boardDraft.busy
+      quick.append(start)
+      const tip=frame.private_state?.suggestion
+      if (tip) {
+        const suggested=button('建议收购 · '+spaces[tip.cell].name+' ¥'+tip.cash,()=>openTrade(tip))
+        suggested.disabled=boardDraft.busy
+        quick.append(suggested)
+      }
+      continue
+    }
     const hasFields=fields(a).length>0
     const b=button(a.label,()=>{
       if (!actionable()) return
@@ -163,7 +176,7 @@ function renderActions() {
   if (quick.childElementCount) container.append(quick)
   if (more.childElementCount) {bank.open=bankActions.has(selectedAction);container.append(bank)}
   const current=offer(selectedAction), specs=fields(current)
-  if (!current || !specs.length) return
+  if (!current || !specs.length || current.action_type==='trade' || isTradeReply(current)) return
   const form=element('div',null,'fields')
   for (const [key,spec] of specs) {
     if (key==='token') {
@@ -269,11 +282,11 @@ const submit = connectPanel('board', (message, {previous, viewerChanged, phaseCh
   if (!scheduler.schedule(presentation)) cleanMotion()
 }, state => {
   const action = offer(state.action_type)
-  if (action && state.payload && fields(action).length) {
+  if (action && !isTradeReply(action) && action.action_type!=='trade' && state.payload && fields(action).length) {
     choose(action)
     Object.assign(payload, state.payload)
   }
   renderActions()
   markCells()
-  renderDeal()
+  tradeDraftChanged(state)
 })

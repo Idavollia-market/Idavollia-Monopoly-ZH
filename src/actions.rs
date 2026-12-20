@@ -20,6 +20,9 @@ impl Board {
         if !spec.accepts(&action.payload) {
             return Err("请使用当前可选的地段、席位和有效整数金额");
         }
+        if matches!(spec.id, "trade" | "counter") {
+            self.parse_deal(p, &action.payload)?;
+        }
         Ok(())
     }
     /// 先检查席位与载荷，再原子处理动作和后续强制结算。
@@ -160,57 +163,20 @@ impl Board {
                     interest(principal) + if lift { principal } else { 0 },
                 )]);
             }
-            "offer_set" => {
-                let (to, cell, cost) = self.suggested_purchase(p).unwrap();
-                self.suggested_this_turn = true;
+            "desk" => {
                 self.schedule([Task::Resume(self.stage.clone())]);
-                self.stage = Stage::Reply(Deal {
-                    from: p,
-                    to,
-                    give: vec![],
-                    take: vec![cell],
-                    cash: cost,
-                });
+                self.stage = Stage::Desk(index("seat"));
             }
-            "desk" | "trade" => {
-                let q = index("seat");
-                self.schedule([Task::Resume(self.stage.clone())]);
-                self.stage = if id == "desk" {
-                    Stage::Desk(q)
-                } else {
-                    Stage::Draft(Deal {
-                        from: p,
-                        to: q,
-                        give: vec![],
-                        take: vec![],
-                        cash: 0,
-                    })
-                };
-            }
-            "close_desk" | "cancel" | "decline" => self.stage = Stage::Busy,
-            "give" | "take" | "ungive" | "untake" => {
-                let Stage::Draft(d) = &mut self.stage else {
-                    unreachable!()
-                };
-                let n = index("asset");
-                let side = if matches!(id, "give" | "ungive") {
-                    &mut d.give
-                } else {
-                    &mut d.take
-                };
-                if matches!(id, "give" | "take") {
-                    side.push(n);
-                } else {
-                    side.remove(side.iter().position(|x| *x == n).unwrap());
+            "trade" | "counter" => {
+                let deal = self.parse_deal(p, data).expect("已校验交易");
+                // 整轮议价只挂起原阶段一次，还价直接交换收发双方。
+                if id == "trade" {
+                    self.schedule([Task::Resume(self.stage.clone())]);
+                    self.suggested_this_turn = true;
                 }
+                self.stage = Stage::Reply(deal);
             }
-            "propose" => {
-                let Stage::Draft(mut d) = self.stage.clone() else {
-                    unreachable!()
-                };
-                d.cash = data["cash"].as_i64().unwrap();
-                self.stage = Stage::Reply(d);
-            }
+            "close_desk" | "decline" => self.stage = Stage::Busy,
             "accept" => {
                 let Stage::Reply(d) = self.stage.clone() else {
                     unreachable!()

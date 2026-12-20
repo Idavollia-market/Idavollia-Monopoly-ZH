@@ -101,6 +101,7 @@ function renderInspector() {
   $('show-space').setAttribute('aria-pressed',String(!face))
   $('show-event').setAttribute('aria-pressed',String(!!face))
   const space=spaces[selectedCell], row=ledger(selectedCell)
+  propertyActions(face ? null : row)
   const street=!face && space.group!=null
   panel.classList.toggle('deed',street)
   panel.style.setProperty('--ribbon',street?districtColors[space.group]:face?'#a45a26':'#235752')

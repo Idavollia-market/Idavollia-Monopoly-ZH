@@ -36,6 +36,13 @@
           "description": "开局每人购入两张地契，完成 32 轮后按资产结算。"
         }
       ]
+    },
+    "allow_off_turn_banking": {
+      "title": "允许回合外银行业务",
+      "type": "boolean",
+      "default": false,
+      "x-advanced": true,
+      "description": "开启后，当前玩家可在掷骰前或回合结束前邀请其他玩家建房、卖房、抵押、赎回或发起交易。关闭时仍可正常报价和回应交易。"
     }
   },
   "x-seat-options": [

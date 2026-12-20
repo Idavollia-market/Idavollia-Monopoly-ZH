@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="./panel.css">
   <link rel="stylesheet" href="./board.css">
   <link rel="stylesheet" href="./deed.css">
+  <link rel="stylesheet" href="./trade.css">
 </head>
 <body>
   <main id="table" aria-label="地产大亨棋盘">
@@ -58,6 +59,7 @@
           <div class="inspection-body" data-anchor="instance:revealed">
             <h2 id="cell-title"></h2>
             <div class="vignette"><p id="holder"></p><div id="art" aria-hidden="true"></div></div>
+            <div id="property-actions"></div>
             <div id="description"></div>
             <div class="stamp" aria-hidden="true"><b>地产大亨</b>中国城市典藏版</div>
           </div>
@@ -72,12 +74,6 @@
       <button type="button" id="close-wallet" aria-label="关闭个人物资">×</button>
     </header>
     <div class="wallet-body">
-      <section id="private" aria-labelledby="deal-title" hidden>
-        <h2 id="deal-title">交易明细</h2>
-        <div id="terms"></div>
-        <div id="reply-actions" class="quick"></div>
-        <output id="deal-error" role="alert"></output>
-      </section>
       <label class="wallet-picker">查看席位<select id="wallet-seat"></select></label>
       <div class="wallet-totals">
         <p id="wallet-cash" hidden></p>
@@ -85,6 +81,23 @@
       </div>
       <div id="hand" aria-label="持有的地契与出狱卡"></div>
     </div>
+  </dialog>
+  <dialog id="trade" aria-labelledby="trade-title">
+    <header>
+      <h2 id="trade-title">发起交易</h2>
+      <div id="trade-peer"></div>
+      <button id="trade-close" type="button" aria-label="关闭交易窗口">×</button>
+    </header>
+    <div id="trade-body">
+      <div id="trade-note"></div>
+      <div id="trade-columns"></div>
+    </div>
+    <footer>
+      <div id="trade-balance"></div>
+      <p id="trade-summary" aria-live="polite"></p>
+      <p id="trade-warning" role="alert"></p>
+      <div id="trade-actions"></div>
+    </footer>
   </dialog>
   <script src="./actions.js"></script>
   <script src="./draft.js"></script>
@@ -94,6 +107,7 @@
   <script src="./wallet.js"></script>
   <script src="./board.js"></script>
   <script src="./animations.js"></script>
+  <script src="./trade.js"></script>
   <script src="./panel.js"></script>
 </body>
 </html>

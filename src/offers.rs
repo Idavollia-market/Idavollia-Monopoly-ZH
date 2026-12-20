@@ -51,6 +51,7 @@ pub(crate) struct Offer {
     pub id: &'static str,
     pub label: String,
     pub fields: Vec<Field>,
+    example: Option<Value>,
 }
 impl Offer {
     fn new(id: &'static str, label: impl Into<String>) -> Self {
@@ -58,6 +59,7 @@ impl Offer {
             id,
             label: label.into(),
             fields: vec![],
+            example: None,
         }
     }
     fn with(mut self, field: Field) -> Self {
@@ -65,41 +67,63 @@ impl Offer {
         self
     }
     pub fn wire(&self) -> AllowedAction {
-        let props: Map<String, Value> = self
+        let mut props: Map<String, Value> = self
             .fields
             .iter()
             .map(|f| (f.key.into(), f.schema()))
             .collect();
+        // 标准浮条也能直接输入多个地名，面板则按选中的卡片生成相同清单。
+        if matches!(self.id, "trade" | "counter") {
+            for (key, title) in [
+                ("give", "给出（名称用、分隔）"),
+                ("take", "索取（名称用、分隔）"),
+            ] {
+                props.insert(
+                    key.into(),
+                    json!({"type":"string","title":title,"maxLength":512}),
+                );
+            }
+        }
+        let mut schema = json!({"type":"object","properties":props,"required":self.fields.iter().map(|f|f.key).collect::<Vec<_>>(),"additionalProperties":false});
+        if let Some(example) = &self.example {
+            schema["examples"] = json!([example]);
+        }
         AllowedAction {
             action_type: self.id.into(),
             label: self.label.clone(),
-            payload_schema: json!({"type":"object","properties":props,"required":self.fields.iter().map(|f|f.key).collect::<Vec<_>>(),"additionalProperties":false}),
+            payload_schema: schema,
         }
     }
     pub fn accepts(&self, v: &Value) -> bool {
         let Some(obj) = v.as_object() else {
             return false;
         };
-        obj.len() == self.fields.len()
-            && self.fields.iter().all(|f| {
-                obj.get(f.key).and_then(Value::as_i64).is_some_and(|n| {
-                    if f.options.is_empty() {
-                        (f.min..=f.max).contains(&n)
-                    } else {
-                        f.options.iter().any(|x| x.0 == n)
-                    }
-                })
+        obj.keys().all(|key| {
+            self.fields.iter().any(|f| f.key == key)
+                || (matches!(self.id, "trade" | "counter")
+                    && matches!(key.as_str(), "give" | "take"))
+        }) && self.fields.iter().all(|f| {
+            obj.get(f.key).and_then(Value::as_i64).is_some_and(|n| {
+                if f.options.is_empty() {
+                    (f.min..=f.max).contains(&n)
+                } else {
+                    f.options.iter().any(|x| x.0 == n)
+                }
             })
+        })
     }
     pub fn fallback(&self) -> GameAction {
-        let payload = self
-            .fields
-            .iter()
-            .map(|f| (f.key.into(), json!(f.example)))
-            .collect::<Map<String, Value>>();
+        let payload = self.example.clone().unwrap_or_else(|| {
+            Value::Object(
+                self.fields
+                    .iter()
+                    .map(|f| (f.key.into(), json!(f.example)))
+                    .collect(),
+            )
+        });
         GameAction {
             action_type: self.id.into(),
-            payload: Value::Object(payload),
+            payload,
             client_req_id: None,
             expected_phase_seq: None,
         }
@@ -120,6 +144,9 @@ fn add_cells(out: &mut Vec<Offer>, id: &'static str, label: &str, cells: Vec<usi
     }
 }
 impl Board {
+    pub fn fallback_action(&self) -> Option<GameAction> {
+        self.offers().first().map(Offer::fallback)
+    }
     pub fn offers(&self) -> Vec<Offer> {
         let Some(p) = self.actor() else { return vec![] };
         let cash = self.people[p].cash;
@@ -151,14 +178,6 @@ impl Board {
             }
             Stage::End | Stage::Desk(_) => {
                 self.build_offers(p, &mut out);
-                if matches!(self.stage, Stage::End)
-                    && let Some((seller, c, n)) = self.suggested_purchase(p)
-                {
-                    out.push(Offer::new(
-                        "offer_set",
-                        format!("向{}报价 {n} 收购{}", self.name(seller), NAMES[c]),
-                    ));
-                }
                 out.push(if matches!(self.stage, Stage::End) {
                     Offer::new("end", "结束回合")
                 } else {
@@ -230,41 +249,6 @@ impl Board {
                 }
                 out.push(Offer::new("keep", format!("保留抵押，支付利息 {fee}")));
             }
-            Stage::Draft(d) => {
-                out.push(Offer::new("cancel", "放弃草案"));
-                let available = |q: Seat, picked: &Vec<usize>| {
-                    let mut a = self.assets(q);
-                    for x in picked {
-                        if let Some(i) = a.iter().position(|v| v == x) {
-                            a.remove(i);
-                        }
-                    }
-                    distinct(a)
-                };
-                add_cells(
-                    &mut out,
-                    "give",
-                    "加入我方交付资产",
-                    available(d.from, &d.give),
-                );
-                add_cells(
-                    &mut out,
-                    "take",
-                    "加入向对方索取的资产",
-                    available(d.to, &d.take),
-                );
-                add_cells(&mut out, "ungive", "移除我方资产", distinct(d.give.clone()));
-                add_cells(&mut out, "untake", "移除对方资产", distinct(d.take.clone()));
-                if !d.give.is_empty() || !d.take.is_empty() {
-                    out.push(Offer::new("propose", "送交对方确认").with(Field::number(
-                        "cash",
-                        "现金差额（正数付给对方，负数向对方收取）",
-                        -2_147_483_647,
-                        cash,
-                        0,
-                    )));
-                }
-            }
             Stage::Reply(d) => {
                 let fair = d.give.is_empty()
                     && matches!(d.take.as_slice(),[c] if *c<CELLS && deed(*c).is_some_and(|land|d.cash>=land.price+land.price/2));
@@ -273,6 +257,9 @@ impl Board {
                     out.push(Offer::new("accept", "接受交易"));
                 }
                 out.push(Offer::new("decline", "拒绝交易"));
+                if d.counters < MAX_COUNTERS {
+                    out.push(self.trade_offer(p, Some(d.from)));
+                }
                 if accepts && !fair {
                     out.push(Offer::new("accept", "接受交易"));
                 }
@@ -280,6 +267,29 @@ impl Board {
             Stage::Over | Stage::Busy => {}
         }
         out
+    }
+    fn trade_offer(&self, p: Seat, counterparty: Option<Seat>) -> Offer {
+        let peers = self
+            .people
+            .iter()
+            .enumerate()
+            .filter(|(q, v)| *q != p && !v.out && counterparty.is_none_or(|other| *q == other))
+            .map(|(q, v)| (q as Money, v.seat.display_name.clone()))
+            .collect();
+        let offer = if counterparty.is_some() {
+            Offer::new("counter", "还价")
+        } else {
+            Offer::new("trade", "发起交易")
+        };
+        offer
+            .with(Field::options("seat", "交易对手", peers))
+            .with(Field::number(
+                "cash",
+                "现金差额（正付负收）",
+                -2_147_483_647,
+                self.people[p].cash,
+                0,
+            ))
     }
     fn build_offers(&self, p: Seat, out: &mut Vec<Offer>) {
         let (h, t) = self.stock();
@@ -363,20 +373,27 @@ impl Board {
                 .map(|(q, v)| (q as Money, v.seat.display_name.clone()))
                 .collect::<Vec<_>>()
         };
-        if self.lots.iter().any(|l| l.owner.is_some())
-            || self.people.iter().any(|v| !v.passes.is_empty())
+        if self
+            .people
+            .iter()
+            .enumerate()
+            .any(|(q, person)| !person.out && !self.assets(q).is_empty())
         {
-            out.push(Offer::new("trade", "起草双边交易").with(Field::options(
-                "seat",
-                "交易对手",
-                peers(),
-            )));
+            let mut trade = self.trade_offer(p, None);
+            // 离线席位和兜底共用一份可编辑的收购示例，建房优先于收购。
+            if let Some((seat, cell, cash)) = self.turn_purchase(p) {
+                trade.example = Some(json!({"seat":seat,"take":asset_name(cell),"cash":cash}));
+                let before_end = out.iter().position(|o| o.id == "end").unwrap_or(out.len());
+                out.insert(before_end, trade);
+            } else {
+                out.push(trade);
+            }
         }
-        if matches!(self.stage, Stage::End | Stage::Roll) {
+        if self.allow_off_turn_banking && matches!(self.stage, Stage::End | Stage::Roll) {
             out.push(
-                Offer::new("desk", "请其他席位办理银行业务").with(Field::options(
+                Offer::new("desk", "邀请他人办理银行业务").with(Field::options(
                     "seat",
-                    "办理席位",
+                    "邀请对象",
                     peers(),
                 )),
             );

@@ -103,7 +103,6 @@ impl Board {
             ),
             Stage::Transfer { cell, .. } => format!("{name} 处理{}的抵押", NAMES[*cell]),
             Stage::Desk(_) => format!("{name} 办理银行业务"),
-            Stage::Draft(_) => format!("{name} 起草交易"),
             Stage::Reply(_) => format!("{name} 决定是否接受报价"),
             Stage::Over => "对局结束".into(),
             Stage::Busy => "银行结算中".into(),
@@ -113,11 +112,13 @@ impl Board {
         let seats = self
             .people
             .iter()
-            .map(|p| {
+            .enumerate()
+            .map(|(i,p)| {
                 let mut data = json!({
+                    "tradable":self.assets(i),
                     "pos": p.pos, "jail": p.jail, "out": p.out, "token": p.token,
                     "passes": p.passes.len(), "skip_salary": p.skip_salary,
-                    "held_passes": held_passes(p).map(|(face, label)| json!({"face":face,"label":label,"detail":event_card(face).0})).collect::<Vec<_>>()
+                    "held_passes": held_passes(p).map(|(face, label)| json!({"face":face,"name":asset_name(face.into()),"label":label,"detail":event_card(face).0})).collect::<Vec<_>>()
                 });
                 data.as_object_mut().unwrap().retain(|key, value| {
                     !value.is_null()
@@ -153,6 +154,7 @@ impl Board {
         });
         let prompt = self.prompt();
         let mut data = json!({"summary":self.summary,"prompt":prompt,"phase_label":self.stage.labels().1,"mode":self.mode.label(),"turn":self.turn,"dice":self.dice,
+            "allow_off_turn_banking":self.allow_off_turn_banking,
             "alive_ids":self.people.iter().filter(|p|!p.out).map(|p|&p.seat.actor_id).collect::<Vec<_>>(),
             "route": self.route, "stock":self.stock(),"deck_counts":[self.decks[0].len(),self.decks[1].len()],"seats":seats,"lots":lots,
             "last_event_id":self.last_card,"last_text":self.last_card.map(|f|event_card(f).0),"standings":standings});
@@ -175,17 +177,20 @@ impl Board {
         let mut data = json!({});
         if let Some(p) = seat {
             data["cash"] = json!(self.people[p].cash);
+            if let Some((seller, cell, price)) = self.turn_purchase(p) {
+                data["suggestion"] = json!({"seat":seller,"cell":cell,"cash":price});
+            }
         }
         if privileged {
             data["balances"] = json!(self.people.iter().map(|p| p.cash).collect::<Vec<_>>());
         }
         let deal = match &self.stage {
-            Stage::Draft(d) if privileged || seat == Some(d.from) => Some(d),
             Stage::Reply(d) if privileged || seat == Some(d.from) || seat == Some(d.to) => Some(d),
             _ => None,
         };
         if let Some(d) = deal {
             data["deal"] = json!(d);
+            data["deal"]["remaining"] = json!(MAX_COUNTERS - d.counters);
         }
         data
     }
@@ -223,7 +228,7 @@ impl Board {
             }
         }
         if private.get("deal").is_some() {
-            if let Stage::Draft(d) | Stage::Reply(d) = &self.stage {
+            if let Stage::Reply(d) = &self.stage {
                 let names = |a: &Vec<usize>| {
                     if a.is_empty() {
                         "无".into()

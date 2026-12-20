@@ -67,6 +67,11 @@ impl AtpPlugin for Monopoly {
             Some(n @ (8 | 16 | 32)) => state::Mode::Timed(n as u32),
             _ => return Err(invalid()),
         };
+        if let Some(flag) = input.config.get("allow_off_turn_banking") {
+            b.allow_off_turn_banking = flag.as_bool().ok_or_else(|| {
+                AbiError::new("invalid_config", "回合外银行业务仅可设为开启或关闭")
+            })?;
+        }
         // 无等候房的模拟对局按座号分配，不消耗决定先手或地契的随机流。
         let rows = input
             .config
@@ -155,7 +160,7 @@ impl AtpPlugin for Monopoly {
         let b = board(&i.state.data)?;
         Ok(b.actor()
             .filter(|&p| b.people[p].seat.actor_id == i.actor_id)
-            .and_then(|_| b.offers().first().map(|o| o.fallback())))
+            .and_then(|_| b.fallback_action()))
     }
     fn check_victory(&self, i: CheckVictoryInput) -> Result<Option<VictoryResult>, AbiError> {
         Ok(board(&i.state)?.outcome)

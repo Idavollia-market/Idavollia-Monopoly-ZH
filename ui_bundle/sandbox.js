@@ -29,7 +29,7 @@ function offer(id) { return frame?.allowed_actions.find(a => a.action_type === i
 function actionable() { return frame && !readOnly && !boardDraft.busy && frame.allowed_actions.length > 0 }
 
 function isTradeReply(action) {
-  return action.action_type === 'accept' || action.action_type === 'decline'
+  return action.action_type === 'accept' || action.action_type === 'decline' || action.action_type === 'counter'
 }
 
 // 先注册监听再通知宿主就绪。重新挂载后的首帧从宿主恢复，不向同屏的其他面板借状态。

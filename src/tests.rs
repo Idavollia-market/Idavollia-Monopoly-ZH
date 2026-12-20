@@ -236,13 +236,16 @@ fn trades_are_consensual_repeatable_and_charge_mortgage_interest() {
     b.lots[3].owner = Some(1);
     b.lots[1].mortgaged = true;
     b.people[0].passes = vec![88, 88];
-    act(&mut b, "trade", json!({"seat":1}));
-    act(&mut b, "give", json!({"asset":1}));
-    act(&mut b, "give", json!({"asset":88}));
-    act(&mut b, "give", json!({"asset":88}));
-    assert!(!allowed(&b, "give", json!({"asset":88})));
-    act(&mut b, "take", json!({"asset":3}));
-    act(&mut b, "propose", json!({"cash":27}));
+    assert!(!allowed(
+        &b,
+        "trade",
+        json!({"seat":1,"give":"1、88、88、88","cash":27})
+    ));
+    act(
+        &mut b,
+        "trade",
+        json!({"seat":1,"give":"大理古城、88、88","take":"丽江古城","cash":27}),
+    );
     assert_eq!(b.lots[1].owner, Some(0));
     assert!(!b.check("p1", &cmd("accept", json!({}))).is_ok());
     act(&mut b, "accept", json!({}));
@@ -255,9 +258,7 @@ fn trades_are_consensual_repeatable_and_charge_mortgage_interest() {
     b.turn = 1;
     act(&mut b, "redeem", json!({"asset":1}));
     assert_eq!(b.people[1].cash, 1491);
-    act(&mut b, "trade", json!({"seat":0}));
-    act(&mut b, "give", json!({"asset":88}));
-    act(&mut b, "propose", json!({"cash":-8000}));
+    act(&mut b, "trade", json!({"seat":0,"give":"88","cash":-8000}));
     assert!(!allowed(&b, "accept", json!({})));
     act(&mut b, "decline", json!({}));
     assert_eq!(b.people[1].passes.len(), 2);
@@ -381,8 +382,7 @@ fn projections_and_motion_do_not_disclose_decks_cash_or_negotiations() {
     b.people[0].cash = 123456789;
     b.people[0].passes = vec![88, 88];
     b.lots[1].owner = Some(0);
-    act(&mut b, "trade", json!({"seat":1}));
-    act(&mut b, "give", json!({"asset":1}));
+    act(&mut b, "trade", json!({"seat":1,"give":"1","cash":73}));
     for (id, access) in [
         ("p1", ViewerAccess::Player),
         ("p2", ViewerAccess::Player),
@@ -394,7 +394,7 @@ fn projections_and_motion_do_not_disclose_decks_cash_or_negotiations() {
         assert!(projected.public_state.get("standings").is_none());
         assert!(projected.public_state["alive_ids"].is_array());
         assert!(projected.public_state.get("recent").is_none());
-        assert_eq!(projected.public_state["phase_label"], "起草交易");
+        assert_eq!(projected.public_state["phase_label"], "确认交易");
         assert_eq!(projected.public_state["seats"][0]["passes"], 2);
         assert!(projected.private_state.get("passes").is_none());
         assert!(
@@ -404,7 +404,7 @@ fn projections_and_motion_do_not_disclose_decks_cash_or_negotiations() {
         );
         assert_eq!(
             projected.private_state.get("deal").is_some(),
-            id == "p1" && access == ViewerAccess::Player
+            matches!(id, "p1" | "p2") && access == ViewerAccess::Player
         );
         if access == ViewerAccess::Spectator {
             assert_eq!(projected.private_state, json!({}));
@@ -428,7 +428,6 @@ fn projections_and_motion_do_not_disclose_decks_cash_or_negotiations() {
     assert_eq!(gm_view.private_state["balances"][0], 123456789);
     assert!(gm_view.private_state.get("deal").is_some());
     assert!(gm_view.allowed_actions.is_empty());
-    act(&mut b, "propose", json!({"cash":73}));
     assert_eq!(
         b.view(watcher("p2", ViewerAccess::Player)).private_state["deal"]["cash"],
         73
@@ -465,6 +464,7 @@ fn single_board_keeps_actions_and_private_drawer_without_table() {
     let mut b = fresh(3);
     b.lots[5].owner = Some(0);
     b.stage = Stage::Reply(Deal {
+        counters: 0,
         from: 0,
         to: 1,
         give: vec![5],
@@ -555,6 +555,88 @@ fn holdings_follow_their_owner_across_turns_and_update_after_using_a_pass() {
     assert!(card["label"].as_str().unwrap().ends_with("× 1"));
 }
 #[test]
+fn banking_invites_are_opt_in_and_independent_of_trading() {
+    let schema: Value = serde_json::from_str(include_str!("../config_schema.json")).unwrap();
+    let flag = &schema["properties"]["allow_off_turn_banking"];
+    assert_eq!(flag["default"], false);
+    assert_eq!(flag["x-advanced"], true);
+    let start = |config| {
+        let mut input = initial(3);
+        input.config = config;
+        Monopoly.init_game(input, &mut Seed(7))
+    };
+    assert!(start(json!({"allow_off_turn_banking":"false"})).is_err());
+    for config in [json!({}), json!({"allow_off_turn_banking":false})] {
+        let mut b = board(&start(config).unwrap().state.data).unwrap();
+        b.turn = 0;
+        b.lots[1].owner = Some(1);
+        for stage in [Stage::Roll, Stage::End] {
+            b.stage = stage;
+            let v = b.view(watcher("p1", ViewerAccess::Player));
+            assert_eq!(v.public_state["allow_off_turn_banking"], false);
+            assert!(!v.allowed_actions.iter().any(|a| a.action_type == "desk"));
+            assert!(!allowed(&b, "desk", json!({"seat":1})));
+            assert!(
+                v.allowed_actions
+                    .iter()
+                    .any(|a| { a.action_type == "trade" && a.label == "发起交易" })
+            );
+        }
+        act(&mut b, "trade", json!({"seat":1,"cash":80,"take":"1"}));
+        assert_eq!(b.actor(), Some(1));
+        assert_eq!(b.lots[1].owner, Some(1));
+        act(&mut b, "accept", json!({}));
+        assert_eq!(b.lots[1].owner, Some(0));
+        assert!(matches!(b.stage, Stage::End));
+    }
+}
+
+#[test]
+fn invited_player_can_manage_assets_and_return_the_original_turn() {
+    let mut input = initial(3);
+    input.config = json!({"allow_off_turn_banking":true});
+    let mut b = board(&Monopoly.init_game(input, &mut Seed(7)).unwrap().state.data).unwrap();
+    b.turn = 0;
+    b.lots[1].owner = Some(1);
+    for stage in [Stage::Roll, Stage::End] {
+        let original = stage.labels();
+        b.stage = stage;
+        assert!(!allowed(&b, "desk", json!({"seat":0})));
+        act(&mut b, "desk", json!({"seat":1}));
+        assert_eq!(b.actor(), Some(1));
+        assert!(!allowed(&b, "desk", json!({"seat":2})));
+        assert!(allowed(&b, "mortgage", json!({"asset":1})));
+        act(&mut b, "trade", json!({"seat":2,"cash":-80,"give":"1"}));
+        act(&mut b, "decline", json!({}));
+        assert!(matches!(b.stage, Stage::Desk(1)));
+        act(&mut b, "close_desk", json!({}));
+        assert_eq!(b.actor(), Some(0));
+        assert_eq!(b.stage.labels(), original);
+    }
+}
+
+#[test]
+fn ai_can_offer_to_complete_a_group_once_on_its_own_turn() {
+    let mut b = fresh(2);
+    b.stage = Stage::End;
+    b.lots[1].owner = Some(0);
+    b.lots[3].owner = Some(1);
+    let offer = b.fallback_action().unwrap();
+    assert_eq!(offer.action_type, "trade");
+    assert_eq!(offer.payload["cash"], 90);
+    assert_eq!(
+        b.offers()[0].wire().payload_schema["examples"][0],
+        offer.payload
+    );
+    act(&mut b, &offer.action_type, offer.payload);
+    assert_eq!(b.actor(), Some(1));
+    act(&mut b, "decline", json!({}));
+    assert_eq!(b.actor(), Some(0));
+    assert_eq!(b.fallback_action().unwrap().action_type, "end");
+    assert!(allowed(&b, "end", json!({})));
+}
+
+#[test]
 fn fallback_games_finish_identically_at_both_seat_bounds() {
     for count in [2, 8] {
         for seed in 1..=5 {
@@ -569,7 +651,7 @@ fn fallback_games_finish_identically_at_both_seat_bounds() {
                         break;
                     }
                     let p = b.actor().unwrap();
-                    let a = b.offers().first().unwrap().fallback();
+                    let a = b.fallback_action().unwrap();
                     let id = b.people[p].seat.actor_id.clone();
                     b.apply(&id, &a, &mut rng).unwrap();
                 }
@@ -629,7 +711,7 @@ fn classic_and_short_fallback_reach_real_bankruptcies() {
                 }
                 let p = b.actor().unwrap();
                 let id = b.people[p].seat.actor_id.clone();
-                let a = b.offers().first().unwrap().fallback();
+                let a = b.fallback_action().unwrap();
                 b.apply(&id, &a, &mut rng).unwrap();
             }
             assert!(
@@ -719,4 +801,71 @@ fn lobby_tokens_are_unique_and_independent_of_first_roll() {
             .len(),
         8
     );
+}
+
+#[test]
+fn counteroffers_swap_roles_without_changing_the_turn_or_leaking_terms() {
+    let mut b = fresh(3);
+    b.lots[1].owner = Some(0);
+    b.lots[6].owner = Some(1);
+    b.lots[8].owner = Some(1);
+    for bad in [
+        json!({"seat":0,"take":"1","cash":0}),
+        json!({"seat":1,"cash":2}),
+        json!({"seat":1,"take":"1","cash":0}),
+        json!({"seat":1,"take":"6、6","cash":0}),
+        json!({"seat":1,"take":"6","cash":1501}),
+        json!({"seat":1,"take":[6],"cash":0}),
+        json!({"seat":1,"take":"6","cash":1.5}),
+        json!({"seat":1,"take":"6","cash":0,"from":1}),
+    ] {
+        assert!(!allowed(&b, "trade", bad));
+    }
+    b.lots[8].costs.push(50);
+    assert!(!allowed(
+        &b,
+        "trade",
+        json!({"seat":1,"take":"6","cash":100})
+    ));
+    b.lots[8].costs.clear();
+    act(
+        &mut b,
+        "trade",
+        json!({"seat":1,"give":"1","take":"成都锦里、成都春熙路","cash":120}),
+    );
+    assert!(!allowed(
+        &b,
+        "counter",
+        json!({"seat":0,"give":"8、6","take":"1","cash":-120})
+    ));
+    assert!(!allowed(
+        &b,
+        "counter",
+        json!({"seat":2,"give":"6","cash":-180})
+    ));
+    for (seat, cash) in [(0, -180), (1, 145), (0, -150)] {
+        let terms = if seat == 0 {
+            json!({"seat":seat,"give":"6","cash":cash})
+        } else {
+            json!({"seat":seat,"take":"6","cash":cash})
+        };
+        act(&mut b, "counter", terms);
+        assert_eq!(b.actor(), Some(seat));
+        assert_eq!(b.todo.len(), 1);
+        assert_eq!(b.lots[6].owner, Some(1));
+        assert_eq!(b.people[0].cash, 1500);
+        assert!(
+            b.view(watcher("p3", ViewerAccess::Player))
+                .private_state
+                .get("deal")
+                .is_none()
+        );
+    }
+    assert!(!b.offers().iter().any(|o| o.id == "counter"));
+    act(&mut b, "accept", json!({}));
+    assert!(matches!(b.stage, Stage::Roll));
+    assert_eq!(b.actor(), Some(0));
+    assert_eq!(b.lots[6].owner, Some(0));
+    assert_eq!(b.lots[8].owner, Some(1));
+    assert_eq!((b.people[0].cash, b.people[1].cash), (1350, 1650));
 }

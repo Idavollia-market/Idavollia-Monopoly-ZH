@@ -28,8 +28,9 @@ window.connectDraft = function (refresh) {
     }
   })
   return {
-    get busy() { return !!state.busy },
     get state() { return state },
+    cancel() { if (!readOnly && !state.busy) actions.cancel() },
+    get busy() { return !!state.busy },
     update(type, payload) {
       const offer = view?.allowed_actions.find(a => a.action_type === type)
       if (readOnly || state.busy || !offer || offer.payload_schema?.['x-channel']) return

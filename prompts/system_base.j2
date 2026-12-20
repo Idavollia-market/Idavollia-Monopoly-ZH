@@ -5,7 +5,10 @@
 - 落到无主地产可原价买下或交银行公开拍卖（放弃者也能参与竞拍）。集齐同色且整组未抵押时空地租金翻倍，须在同色组内平均建房、平均拆房；抵押地停租，赎回需付本金加 10% 利息。服刑期间仍可经营资产、交易和收租。
 - 欠款时可通过拆房、抵押或交易筹款，可变现资产不足以清偿时才可宣告破产。
 - public_state.lots 每项为 [格号, 持有席位索引, 房屋数(-1表示旅馆), 是否抵押]；public_state.seats 按席位索引记录位置、监狱状态、出狱卡与破产状态。
-动作参数说明：start 选 mode（0 经典局、1 短局、8/16/32 约定轮数局）；pawn 选 token；bid 填 price（竞拍最后建筑时还需填 site）；build、sell、sell_group、mortgage、redeem、use_pass、give、take、ungive、untake 填资产编号 asset；trade、desk 填目标席位索引 seat；propose 填现金差额 cash（正数为我方付给对方，负数为向对方收取），交易须双方同意且可即时支付。
+竞拍用 bid 填 price，竞拍最后建筑时还需填 site。build、sell、sell_group、mortgage、redeem、use_pass 填资产编号 asset。
+发起交易用 trade，还价用 counter。一次提交完整条件，seat 为对方席位索引，cash 为现金差额整数（正数我付，负数我收，零为不补差价）。give 和 take 分别是我给出和索取的资产，用顿号分隔编号字符串，空侧可省略。每侧只能选对应玩家 public_state.seats 中 tradable 列出的资产，数量不可超出，至少选择一项资产。例如向索引 1 的玩家出价 150 收购成都锦里，提交 {"seat":1,"take":"6","cash":150}。
+private_state.suggestion 是可调整的收购建议。private_state.deal 中 give、take 和 cash 均以最新报价人 from 为准。还价时交换给出与索取、反转现金方向，再调整金额或资产，seat 只能填原报价人。每笔最多还价 3 次。只有 accept 才交割，decline 结束本次谈判。无法支付时可还价或拒绝。
+仅当房规允许且动作列表提供 desk 时，才可用 desk 邀请席位 seat 临时办理银行业务。发起或回应交易都不需要先邀请。受邀办毕后用 close_desk 交还回合。
 保密要求：本人现金余额、私密交易草案、个人估值与底价仅供自己决策，不要对外泄露。
 地块按行进顺序从 0 编号。未列出的地块没有业主，未列出的出狱卡数量为零。
 0 起点 每经过或抵达一次领取 200

@@ -11,7 +11,7 @@
 }
 *{box-sizing:border-box}
 body,p,h1,h2,h3{margin:0}
-[hidden],#error:empty,#deal-error:empty,#actions:empty,#dice:empty{display:none!important}
+[hidden],#error:empty,#actions:empty,#dice:empty{display:none!important}
 button,select,input{font:inherit}
 button,select,summary{cursor:pointer}
 button{border:1px solid #ba9d66;background:#174438;color:#fff9e8;border-radius:6px;padding:7px 10px}
@@ -79,13 +79,12 @@ select,input{border:1px solid #8c9d89;color:#132d24;background:#fcf1d8;min-width
 .token-grid button{padding:2px;font-size:12px}
 .token-grid img{display:block;width:100%;max-width:54px;aspect-ratio:1;object-fit:contain;margin:auto}
 .token-grid .on{background:#765322;border-color:#ffda8e;box-shadow:inset 0 0 7px #eda}
-#error,#deal-error{color:#ffd8ac;font-size:14px}
+#error{color:#ffd8ac;font-size:14px}
 @media(max-width:770px){h1 span{display:none}}
 #playback{position:absolute;top:6px;left:54%;max-width:44%;font-size:13px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:10px;padding:7px 11px;border:1px solid #c4aa70;border-radius:5px;background:#172f28f5;font-size:.8rem}
 #skip{white-space:nowrap}#cue{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #wallet{width:min(440px,calc(100% - 28px));max-height:min(92vh,680px);padding:0;overflow:auto;overscroll-behavior:contain;position:fixed;inset:0;margin:auto;color:#f8f3df;background:#173e33;border:1px solid #c6a15e;border-radius:12px;box-shadow:0 18px 60px #041b16a6}
 #wallet::backdrop{background:rgba(4,20,17,.66)}
-#table[inert] + #wallet[open]{z-index:10;box-shadow:0 0 0 150vmax rgba(4,20,17,.66)}
 .wallet-head,.wallet-picker,.wallet-totals{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .wallet-head{position:sticky;top:0;z-index:1;background:#214b3e;border-bottom:1px solid #537063;padding:10px 18px}
 #wallet-title{font-size:1.15rem;color:#f6e6be}
@@ -95,9 +94,6 @@ select,input{border:1px solid #8c9d89;color:#132d24;background:#fcf1d8;min-width
 .wallet-picker select{flex:1}
 .wallet-totals{flex-wrap:wrap;font-size:.82rem;margin:14px 0;color:#c5daca}
 #wallet-cash{font-size:.96rem;font-weight:600;color:#ffdf99}
-#private{font-size:.87rem;line-height:1.7;padding:12px;background:#102e27;margin-bottom:14px;border-radius:6px}
-#deal-title{font-size:1rem;color:#e0c587;margin-bottom:5px}
-#reply-actions:not(:empty){margin-top:9px}
 #hand{font-size:.83rem;line-height:1.6}
 #hand>p{padding:18px;text-align:center;color:#bedaca;border:1px dashed #557769;border-radius:6px}
 #hand details{border-top:1px solid #496659;padding:4px 0}#hand summary{color:#f2ecd7}

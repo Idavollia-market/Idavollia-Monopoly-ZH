@@ -8,6 +8,8 @@ use std::collections::VecDeque;
 
 /// 内部席位下标，独立于房间显示的座号。
 pub(crate) type Seat = usize;
+/// 不含初次报价的还价次数上限。
+pub(crate) const MAX_COUNTERS: u8 = 3;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum Mode {
     Classic,
@@ -60,6 +62,7 @@ pub(crate) struct Auction {
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct Deal {
+    pub counters: u8,
     pub from: Seat,
     pub to: Seat,
     pub give: Vec<usize>,
@@ -84,7 +87,6 @@ pub(crate) enum Stage {
         cell: usize,
     },
     Desk(Seat),
-    Draft(Deal),
     Reply(Deal),
     Busy,
     Over,
@@ -101,7 +103,6 @@ impl Stage {
             Self::Debt { .. } => ("debt", "筹款清偿"),
             Self::Transfer { .. } => ("transfer", "接手抵押"),
             Self::Desk(_) => ("desk", "银行业务"),
-            Self::Draft(_) => ("draft", "起草交易"),
             Self::Reply(_) => ("reply", "确认交易"),
             Self::Busy => ("settle", "银行结算"),
             Self::Over => ("over", "终局结算"),
@@ -137,6 +138,8 @@ pub(crate) struct Board {
     pub lots: Vec<Lot>,
     pub decks: [VecDeque<u8>; 2],
     pub mode: Mode,
+    #[serde(default)]
+    pub allow_off_turn_banking: bool,
     pub turn: Seat,
     pub start: Seat,
     pub round: u32,
@@ -202,6 +205,7 @@ impl Board {
             lots: vec![Lot::default(); CELLS],
             decks,
             mode: Mode::Classic,
+            allow_off_turn_banking: false,
             turn: start,
             start,
             round: 1,
@@ -220,7 +224,6 @@ impl Board {
         Some(match &self.stage {
             Stage::Desk(p) | Stage::Transfer { seat: p, .. } | Stage::Debt { from: p, .. } => *p,
             Stage::Auction(a) => a.actor,
-            Stage::Draft(d) => d.from,
             Stage::Reply(d) => d.to,
             Stage::Over | Stage::Busy => return None,
             _ => self.turn,
