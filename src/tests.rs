@@ -449,13 +449,25 @@ fn opening_has_one_board_and_rolls_immediately() {
     assert_eq!(view.allowed_actions[0].action_type, "roll");
     assert!(matches!(
         view.ui_directives.as_slice(),
-        [UiDirective::NamedSandboxPanel { panel_id },
-         UiDirective::SecretDrawer { .. }] if panel_id == "board"
+        [
+            UiDirective::Layout {
+                root: LayoutNode::Item {
+                    content: StageComponent::NamedSandboxPanel { panel_id },
+                    ..
+                }
+            },
+            UiDirective::SecretDrawer { .. }
+        ] if panel_id == "board"
     ));
     let observer = b.view(watcher("public", ViewerAccess::Spectator));
     assert!(matches!(
         observer.ui_directives.as_slice(),
-        [UiDirective::NamedSandboxPanel { panel_id }] if panel_id == "board"
+        [UiDirective::Layout {
+            root: LayoutNode::Item {
+                content: StageComponent::NamedSandboxPanel { panel_id },
+                ..
+            }
+        }] if panel_id == "board"
     ));
 }
 
@@ -483,9 +495,15 @@ fn single_board_keeps_actions_and_private_drawer_without_table() {
         let items = directives.as_array().unwrap();
         assert_eq!(
             items[0],
-            json!({"component":"sandbox_panel","panel_id":"board"})
+            json!({
+                "component": "layout",
+                "root": {
+                    "kind": "item",
+                    "content": {"component": "sandbox_panel", "panel_id": "board"}
+                }
+            })
         );
-        let mut expected = vec!["sandbox_panel"];
+        let mut expected = vec!["layout"];
         if id == "p2" {
             assert!(v.allowed_actions.iter().any(|a| a.action_type == "decline"));
             assert!(v.allowed_actions.iter().any(|a| a.action_type == "accept"));
@@ -506,6 +524,41 @@ fn single_board_keeps_actions_and_private_drawer_without_table() {
             v.private_state.get("deal").is_some(),
             matches!(id, "p1" | "p2" | "god")
         );
+    }
+}
+
+#[test]
+fn schema_1_3_layout_tree_holds_across_phases_and_endgame() {
+    let mut b = fresh(2);
+    let expected_layout = layout(item(StageComponent::NamedSandboxPanel {
+        panel_id: "board".into(),
+    }));
+    for stage in [
+        Stage::Roll,
+        Stage::Buy(1),
+        Stage::Tax,
+        Stage::End,
+        Stage::Over,
+    ] {
+        b.stage = stage;
+        for (id, access, has_drawer) in [
+            ("p1", ViewerAccess::Player, true),
+            ("spectator", ViewerAccess::Spectator, false),
+            ("gm", ViewerAccess::GameMaster, true),
+        ] {
+            let v = b.view(watcher(id, access));
+            assert_eq!(v.ui_directives[0], expected_layout);
+            assert_eq!(
+                v.ui_directives.len(),
+                if has_drawer { 2 } else { 1 }
+            );
+            if has_drawer {
+                assert!(matches!(
+                    v.ui_directives[1],
+                    UiDirective::SecretDrawer { .. }
+                ));
+            }
+        }
     }
 }
 #[test]

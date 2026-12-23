@@ -11,6 +11,8 @@
 }
 *{box-sizing:border-box}
 body,p,h1,h2,h3{margin:0}
+html.layout-allocated,html.layout-allocated body{height:100%;overflow:auto}
+html.layout-allocated #table{min-height:100%}
 [hidden],#error:empty,#actions:empty,#dice:empty{display:none!important}
 button,select,input{font:inherit}
 button,select,summary{cursor:pointer}

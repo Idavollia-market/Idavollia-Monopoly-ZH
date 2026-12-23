@@ -10,10 +10,14 @@ const script = ['actions.js', 'draft.js', 'sandbox.js']
 
 function openPanel() {
   const actions = []
+  const resizes = []
+  const classes = new Set()
   const error = { textContent: '' }
+  let height = 100
   const parent = {
     postMessage(message) {
       if (message.type === 'action_update') actions.push(message)
+      if (message.type === 'resize') resizes.push(message.height)
     },
   }
   const listeners = []
@@ -21,7 +25,8 @@ function openPanel() {
     parent,
     window: { addEventListener(_type, listener) { listeners.push(listener) } },
     document: {
-      querySelector: () => ({ getBoundingClientRect: () => ({ height: 100 }) }),
+      documentElement: { classList: { toggle(name, force) { force ? classes.add(name) : classes.delete(name) } } },
+      querySelector: () => ({ getBoundingClientRect: () => ({ height }) }),
       getElementById: () => error,
     },
     ResizeObserver: class { observe() {} },
@@ -35,8 +40,25 @@ function openPanel() {
   function result(action, ok) {
     send({ type: 'action_result', request_id: action.request_id, ok, error: '请重试' })
   }
-  return { actions, error, sync, result, send, click: () => submit('roll', {}) }
+  return { actions, resizes, classes, setHeight(h) { height = h }, error, sync, result, send, click: () => submit('roll', {}) }
 }
+
+test('layout_mode 在 auto 与 allocated 间切换时正确上报和暂停 resize', () => {
+  const p = openPanel()
+  p.sync(1)
+  assert.deepEqual(p.resizes, [])
+  p.send({ type: 'layout_mode', height: 'auto' })
+  assert.deepEqual(p.resizes, [100])
+  assert.equal(p.classes.has('layout-allocated'), false)
+  p.send({ type: 'layout_mode', height: 'allocated' })
+  assert.equal(p.classes.has('layout-allocated'), true)
+  p.setHeight(240)
+  p.sync(2)
+  assert.deepEqual(p.resizes, [100])
+  p.send({ type: 'layout_mode', height: 'auto' })
+  assert.equal(p.classes.has('layout-allocated'), false)
+  assert.deepEqual(p.resizes, [100, 240])
+})
 
 test('改选无需等待回执，忙时、只读时和过期的请求不能影响行动', () => {
   const p = openPanel()

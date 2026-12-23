@@ -207,9 +207,9 @@ impl Board {
         let phase = self.phase();
         let offers = self.offers_for(&v);
         let private = self.private(&v);
-        let mut ui = vec![UiDirective::NamedSandboxPanel {
+        let mut ui = vec![layout(item(StageComponent::NamedSandboxPanel {
             panel_id: "board".into(),
-        }];
+        }))];
         let mut entries = vec![];
         if let Some(n) = private["cash"].as_i64() {
             entries.push(SecretEntry {

@@ -36,13 +36,15 @@ function isTradeReply(action) {
 function connectPanel(panelId, onView, onActionState) {
   const root = document.querySelector('main')
   let lastHeight = 0
+  let autoHeight = false
   boardDraft = window.connectDraft((state, message) => {
     $('error').textContent = message
     onActionState(state)
   })
   function resize() {
+    if (!autoHeight) return
     const height = Math.ceil(root.getBoundingClientRect().height)
-    if (height > 0 && height !== lastHeight) {
+    if (Number.isFinite(height) && height > 0 && height !== lastHeight) {
       lastHeight = height
       parent.postMessage({type:'resize', height}, '*')
     }
@@ -50,6 +52,15 @@ function connectPanel(panelId, onView, onActionState) {
   new ResizeObserver(resize).observe(root)
   window.addEventListener('message', ({source, data}) => {
     if (source !== parent || !data) return
+    if (data.type === 'layout_mode') {
+      autoHeight = data.height === 'auto'
+      document.documentElement?.classList?.toggle('layout-allocated', !autoHeight)
+      if (autoHeight) {
+        lastHeight = 0
+        resize()
+      }
+      return
+    }
     if (data.type === 'view_sync' && data.view) {
       const previous = frame
       const next = data.view
