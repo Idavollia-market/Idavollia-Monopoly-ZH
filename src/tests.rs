@@ -499,6 +499,7 @@ fn single_board_keeps_actions_and_private_drawer_without_table() {
                 "component": "layout",
                 "root": {
                     "kind": "item",
+                    "height": "auto",
                     "content": {"component": "sandbox_panel", "panel_id": "board"}
                 }
             })
@@ -530,9 +531,12 @@ fn single_board_keeps_actions_and_private_drawer_without_table() {
 #[test]
 fn schema_1_3_layout_tree_holds_across_phases_and_endgame() {
     let mut b = fresh(2);
-    let expected_layout = layout(item(StageComponent::NamedSandboxPanel {
-        panel_id: "board".into(),
-    }));
+    let expected_layout = layout(
+        item(StageComponent::NamedSandboxPanel {
+            panel_id: "board".into(),
+        })
+        .height(auto()),
+    );
     for stage in [
         Stage::Roll,
         Stage::Buy(1),
