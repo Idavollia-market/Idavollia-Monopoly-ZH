@@ -34,6 +34,7 @@ function renderHand(actor, cards) {
     row.dataset.art = card.asset_id
     row.open = expanded.has(card.asset_id)
     const summary = element('summary',card.caption || card.alt)
+    for (const line of card.preview || []) summary.append(element('span',line,'deed-preview'))
     const face = element('div',null,'hand-face')
     const event = card.asset_id.startsWith('event_')
     const slot = Number(card.asset_id.split('_')[1]) - (event ? 86 : 0)
@@ -43,13 +44,39 @@ function renderHand(actor, cards) {
     hand.append(row)
   }
 }
-// 只读取公开的产权和持牌，与私密余额分开渲染。
-function holdingCards(pub, index) {
+// 只展示规则允许的操作。经典局和短局升级旅馆所需的房屋数不同。
+function deedPreview(mine, cell) {
+  const lines = []
+  const loan = mine?.mortgage?.find(([id]) => id === cell)
+  if (loan) lines.push('抵押可得 ¥'+loan[1])
+  const build = mine?.build?.find(([id]) => id === cell)
+  if (build) {
+    const [,cost,before,after,hotel] = build
+    lines.push((hotel ? '升级旅馆' : '增建一栋房屋')+'需 ¥'+cost+'，租金从 ¥'+before+' 涨至 ¥'+after)
+  }
+  return lines
+}
+function paymentPreview(mine, pos) {
+  if (mine?.purchase_balance != null) {
+    const balance = mine.purchase_balance
+    return '买下'+spaces[pos].name+(balance < 0 ? '还差 ¥'+(-balance) : '后剩余 ¥'+balance)
+  }
+  if (mine?.shortfall != null) {
+    if (!mine.shortfall) return '现金足够还清欠款'
+    return '本次应付 ¥'+(mine.cash + mine.shortfall)+'，还差 ¥'+mine.shortfall
+  }
+  return ''
+}
+function holdingCards(pub, index, mine) {
   const cards = []
   for (const [cell, owner, count, pledged] of pub.lots || []) {
     if (owner !== index) continue
     const space = spaces[cell]
-    cards.push({asset_id: space.asset, caption: space.name + ' · ' + (pledged ? '已抵押' : building(count)), detail: space.detail})
+    const status = pledged ? '已抵押' : space.group != null ? building(count) : ''
+    cards.push({
+      asset_id: space.asset, caption: space.name + (status ? ' · ' + status : ''),
+      detail: space.detail, preview: deedPreview(mine, cell)
+    })
   }
   for (const pass of pub.seats[index].held_passes || []) {
     cards.push({asset_id: 'event_' + pass.face, caption: pass.label, detail: pass.detail})
@@ -61,10 +88,14 @@ function renderWallet() {
   const index = frame.players.findIndex(p => p.actor_id === actor)
   if (index < 0) return
   const priv = frame.private_state || {}
-  const cash = priv.balances?.[index] ?? (actor === frame.viewer_id ? priv.cash : undefined)
+  const mine = actor === frame.viewer_id ? priv : null
+  const cash = priv.balances?.[index] ?? mine?.cash
   $('wallet-cash').hidden = cash == null
-  $('wallet-cash').textContent = cash == null ? '' : '手中现金 · ' + cash
-  const cards = holdingCards(frame.public_state, index)
+  $('wallet-cash').textContent = cash == null ? '' : '可用现金 ¥' + cash
+  const payment = paymentPreview(mine, frame.public_state.seats[index].pos)
+  $('wallet-payment').hidden = !payment
+  $('wallet-payment').textContent = payment
+  const cards = holdingCards(frame.public_state, index, mine)
   const passes = frame.public_state.seats[index].passes || 0
   const deeds = cards.filter(card => card.asset_id.startsWith('deed_')).length
   $('wallet-counts').textContent = '地契 ' + deeds + ' 张 · 出狱卡 ' + passes + ' 张'

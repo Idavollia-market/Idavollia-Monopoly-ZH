@@ -273,6 +273,18 @@ function updateTrade() {
   balance.classList.toggle('short',wallet < cash)
   $('trade-summary').textContent = (own ? '你付出 ' : seatName(left)+' 付出 ')+terms(give,cash)+
     (own ? '，获得 ' : '，'+seatName(seat)+' 付出 ')+terms(take,-cash)
+  if (type === 'counter' && valid && frame.private_state?.deal) {
+    const old = originalTerms(frame.private_state.deal)
+    const diff = (a,b) => a.filter(id => !b.includes(id))
+    const changes = []
+    for (const [name,now,prev] of [['付出',give,old.give],['获得',take,old.take]]) {
+      for (const [op,ids] of [['新增',diff(now,prev)],['移除',diff(prev,now)]])
+        if (ids.length) changes.push(op+name+' '+listAssets(ids))
+    }
+    const delta = old.cash-cash
+    if (delta) changes.push('我方现金净变化 '+(delta>0?'+':'−')+moneyText(Math.abs(delta)))
+    $('trade-summary').textContent += ' ｜ 较原报价 · '+(changes.join('，') || '尚无改动')
+  }
   let issue = ''
   const action = offer(type)
   if (editing) {

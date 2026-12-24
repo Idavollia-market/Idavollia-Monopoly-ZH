@@ -100,3 +100,12 @@
 .drawn{width:clamp(104px,14vw,220px);aspect-ratio:278/164;transform-style:preserve-3d}
 .drawn>*{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;backface-visibility:hidden;filter:drop-shadow(0 4px 5px #0006)}
 .drawn span{transform:rotateY(180deg)}
+
+/* 默认显示完整四十格，放大后再按原图逐格浏览。 */
+#table:not(.zoomed) #board {min-width:0}
+@media(max-width:680px) {
+  #table:not(.zoomed) #board {border-width:5px}
+  #table:not(.zoomed) .space {font-size:2.05cqw}
+  #table:not(.zoomed) #seats {grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:150px;scroll-snap-type:x proximity}
+  #table:not(.zoomed) .seat {scroll-snap-align:start}
+}

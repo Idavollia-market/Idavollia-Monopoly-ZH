@@ -165,6 +165,17 @@ impl AtpPlugin for Monopoly {
     fn check_victory(&self, i: CheckVictoryInput) -> Result<Option<VictoryResult>, AbiError> {
         Ok(board(&i.state)?.outcome)
     }
+    fn query_agent_context(
+        &self,
+        input: QueryAgentContextInput,
+    ) -> Result<Option<AgentQueryResult>, AbiError> {
+        if input.viewer.access != ViewerAccess::Player {
+            return Ok(None);
+        }
+        let game = board(&input.state.data)?;
+        Ok(game.report(&input.viewer, input.query))
+    }
+
     fn project_view(&self, i: ProjectViewInput) -> Result<ProjectedView, AbiError> {
         Ok(board(&i.state.data)?.view(i.viewer))
     }

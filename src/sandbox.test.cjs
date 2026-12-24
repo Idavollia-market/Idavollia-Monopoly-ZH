@@ -25,6 +25,7 @@ function openPanel() {
     parent,
     window: { addEventListener(_type, listener) { listeners.push(listener) } },
     document: {
+      body: { getBoundingClientRect: () => ({ top: 64 }) },
       documentElement: { classList: { toggle(name, force) { force ? classes.add(name) : classes.delete(name) } } },
       querySelector: () => ({ getBoundingClientRect: () => ({ height }) }),
       getElementById: () => error,
@@ -48,16 +49,16 @@ test('layout_mode 在 auto 与 allocated 间切换时正确上报和暂停 resiz
   p.sync(1)
   assert.deepEqual(p.resizes, [])
   p.send({ type: 'layout_mode', height: 'auto' })
-  assert.deepEqual(p.resizes, [100])
+  assert.deepEqual(p.resizes, [164])
   assert.equal(p.classes.has('layout-allocated'), false)
   p.send({ type: 'layout_mode', height: 'allocated' })
   assert.equal(p.classes.has('layout-allocated'), true)
   p.setHeight(240)
   p.sync(2)
-  assert.deepEqual(p.resizes, [100])
+  assert.deepEqual(p.resizes, [164])
   p.send({ type: 'layout_mode', height: 'auto' })
   assert.equal(p.classes.has('layout-allocated'), false)
-  assert.deepEqual(p.resizes, [100, 240])
+  assert.deepEqual(p.resizes, [164, 304])
 })
 
 test('改选无需等待回执，忙时、只读时和过期的请求不能影响行动', () => {

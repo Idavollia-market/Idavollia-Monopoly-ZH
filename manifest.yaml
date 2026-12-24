@@ -22,13 +22,15 @@ modes:
 capabilities:
   floor_modes: [sequential]
   channels: [public]
-  guest_install_required: false
+  guest_install_required: true
 permissions:
   network_access: false
   filesystem_scope: plugin_assets_ro
 ui:
   sandbox_bundle:
     panels:
+      ownership: { entry: ui_bundle/ownership.html }
+      auction: { entry: ui_bundle/auction.html }
       board:
         entry: ui_bundle/index.html
 integrity:

@@ -47,25 +47,6 @@ function propertyFlag(row) {
   return flag
 }
 
-function supplyRow(type,label,value) {
-  const row=element('div',null,'supply-row')
-  row.append(icon(type),element('span',label),element('b',value))
-  return row
-}
-function renderSupply(pub) {
-  const rows=[['house','房屋'],['hotel','旅馆'],['fund','公益金'],['luck','机会']]
-  const values=[...pub.stock,...pub.deck_counts]
-  rows.forEach(([type,label],i)=>{
-    const container=$(i<2?'stock':'decks')
-    const item=container.children[i%2]
-    if (!item) container.append(supplyRow(type,label,values[i]))
-    else if (item.lastChild.textContent!==String(values[i])) {
-      item.lastChild.textContent=values[i]
-      if (!reduceMotion()) item.lastChild.animate([{transform:'scale(1.35)',color:'white'},{transform:'scale(1)'}],{duration:320})
-    }
-  })
-}
-
 function detailRows(space) {
   if (!space.price) return [element('p',space.detail)]
   const lines=[]
@@ -114,6 +95,8 @@ function renderInspector() {
     $('cell-title').textContent=space.name
     $('art').replaceChildren(siteImage(selectedCell))
     $('description').replaceChildren(...detailRows(space))
+    const preview = deedPreview(frame.private_state, selectedCell)
+    $('description').prepend(...preview.map(line => element('p',line)))
     $('holder').textContent=row?frame.players[row[1]].display_name+' · '+(row[3]?'已抵押':building(row[2])):space.price?'银行待售':''
   }
   if (changed && !reduceMotion()) panel.querySelector('.inspection-body').animate([
