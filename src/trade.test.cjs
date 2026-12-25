@@ -123,7 +123,9 @@ test('从地契发起交易，编辑不触发行动，双方还价后一次成�
   }
   await page.fill('#trade-cash-0','120')
   await click('[data-asset="21"]')
-  assert.match(await page.innerText('#trade-warning'),/抵押/)
+  assert.match(await page.innerText('#trade-summary'),/保留抵押，含利息 ¥11/)
+  assert.match(await page.innerText('#trade-balance'),/1,369/)
+  assert.match(await page.innerText('#trade-warning'),/立即赎回.*1,259/)
   await click('[data-asset="21"]')
   assert.match(await page.innerText('#trade-balance'),/1,380/)
   await shot('editor')

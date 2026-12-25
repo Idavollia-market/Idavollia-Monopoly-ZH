@@ -269,10 +269,23 @@ function updateTrade() {
   const valid = Number.isSafeInteger(cash)
   const terms = (ids,n) => [listAssets(ids),n>0 ? moneyText(n) : ''].filter(Boolean).join(' + ') || '无'
   const balance = $('trade-balance')
-  balance.textContent = own && valid && wallet != null ? '预计余额 '+moneyText(wallet-cash) : ''
-  balance.classList.toggle('short',wallet < cash)
+  // 接手时逐张计息，每笔独立向上取整。立即赎回还要支付本金。
+  const loans = take.filter(id=>ledger(id)?.[3]).map(id=>spaces[id].mortgage)
+  const fee = loans.reduce((sum,n)=>sum+Math.ceil(n/10),0)
+  const principal = loans.reduce((sum,n)=>sum+n,0)
+  const net = -cash-fee
+  const preview = own && valid && wallet != null
+  balance.textContent = preview ? '预计余额 '+moneyText(wallet+net) : ''
+  balance.classList.toggle('short',preview && wallet+net < 0)
   $('trade-summary').textContent = (own ? '你付出 ' : seatName(left)+' 付出 ')+terms(give,cash)+
     (own ? '，获得 ' : '，'+seatName(seat)+' 付出 ')+terms(take,-cash)
+  if (preview) {
+    const deeds = ids=>ids.filter(id=>spaces[id]?.price).length
+    const change = deeds(take)-deeds(give)
+    const signed = n=>n>0?'+'+n:String(n)
+    $('trade-summary').textContent += ' ｜ 地契净增减 '+signed(change)+' 张，现金净变化 '+signed(net)+' 元'
+    if (fee) $('trade-summary').textContent += '（保留抵押，含利息 '+moneyText(fee)+'）'
+  }
   if (type === 'counter' && valid && frame.private_state?.deal) {
     const old = originalTerms(frame.private_state.deal)
     const diff = (a,b) => a.filter(id => !b.includes(id))
@@ -313,7 +326,9 @@ function updateTrade() {
   const gift = own && give.length && !take.length && cash >= 0
   $('trade-warning').textContent = issue || [
     gift && '你将无偿给出资产，请核对对方支付的金额。',
-    pledged && '包含抵押地契，接手方另付利息，预计余额未扣除利息。'
+    preview && fee ? '全部立即赎回另付本金 '+moneyText(principal)+'，预计余额 '+moneyText(wallet+net-principal)+'。' :
+      pledged && '抵押地契由接手方逐张支付利息。',
+    preview && wallet+net < 0 && '支付利息后现金不足，需筹款。'
   ].filter(Boolean).join(' ')
 }
 
