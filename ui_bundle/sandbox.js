@@ -43,7 +43,7 @@ function connectPanel(panelId, onView, onActionState) {
   })
   function resize() {
     if (!autoHeight) return
-    const height = Math.ceil(root.getBoundingClientRect().height)
+    const height = Math.ceil(root.getBoundingClientRect().height + document.body.getBoundingClientRect().top)
     if (Number.isFinite(height) && height > 0 && height !== lastHeight) {
       lastHeight = height
       parent.postMessage({type:'resize', height}, '*')

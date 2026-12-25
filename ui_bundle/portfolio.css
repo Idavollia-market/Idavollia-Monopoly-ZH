@@ -1,0 +1,29 @@
+/* 公开产权与竞拍摘要。 */
+*{box-sizing:border-box}body{margin:0;background:#092f29;color:#f4efda;font:14px/1.55 "Microsoft YaHei UI",sans-serif}main{padding:0 16px 14px}
+h2,p{margin:0 0 8px}h2{font:700 21px/1.55 STZhongsong,serif;color:#ffe2a0}
+.supply{display:grid;grid-template-columns:auto auto auto;justify-content:space-between;gap:4px 8px;font-variant-numeric:tabular-nums}
+.supply span:nth-child(3n+1){color:#ffe2a0}
+.supply+small{margin:5px 0 10px}
+p{overflow-wrap:anywhere}section{padding:9px 0;border-top:1px solid #e1c78b44}small{display:block;color:#bcd6c9;font-size:13px}
+strong{color:#ffd483;display:block;margin:6px 0}
+
+html {
+  --safe: max(64px, calc(52px + env(safe-area-inset-top)));
+  --usable: calc(100dvh - var(--safe));
+  overflow: hidden;
+}
+body {
+  margin: var(--safe) 0 0;
+  height: var(--usable);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+/* 首个沙盒避让舞台工具，后续面板使用宿主的行间距。 */
+html.secondary { --safe: 0px; }
+.secondary main { padding-top: 14px; }
+section { overflow-wrap: anywhere; }
+/* 宽于侧栏上限时，面板已移至主桌下方。 */
+@media (min-width: 381px) {
+  html { --safe: 0px; }
+}

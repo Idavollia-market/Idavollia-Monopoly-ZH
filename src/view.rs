@@ -158,6 +158,9 @@ impl Board {
             "alive_ids":self.people.iter().filter(|p|!p.out).map(|p|&p.seat.actor_id).collect::<Vec<_>>(),
             "route": self.route, "stock":self.stock(),"deck_counts":[self.decks[0].len(),self.decks[1].len()],"seats":seats,"lots":lots,
             "last_event_id":self.last_card,"last_text":self.last_card.map(|f|event_card(f).0),"standings":standings});
+        if let Stage::Auction(a) = &self.stage {
+            data["auction"] = json!({"price":a.high,"leader":a.leader,"remaining":a.bidders.len()});
+        }
         data.as_object_mut()
             .unwrap()
             .retain(|key, value| !value.is_null() && !(key == "lots" && lots.is_empty()));
@@ -202,17 +205,72 @@ impl Board {
             vec![]
         }
     }
-    /// 棋盘与物资浮层共享同一沙盒。免装房客仍可使用标准动作和私密抽屉。
+    /// 棋盘内的个人物资读取本席预览，侧栏仅展示公开产权和竞拍。
     pub fn view(&self, v: ViewerContext) -> ProjectedView {
         let phase = self.phase();
         let offers = self.offers_for(&v);
-        let private = self.private(&v);
-        let mut ui = vec![layout(
+        let mut private = self.private(&v);
+        if let Some(p) = self.mine(&v) {
+            if let Stage::Buy(c) = self.stage {
+                if self.actor() == Some(p) {
+                    private["purchase_balance"] =
+                        json!(self.people[p].cash - deed(c).unwrap().price);
+                }
+            }
+            if let Stage::Debt { from, amount, .. } = self.stage {
+                if from == p {
+                    private["shortfall"] = json!((amount - self.people[p].cash).max(0));
+                }
+            }
+            for offer in &offers {
+                if !matches!(offer.id, "build" | "mortgage") {
+                    continue;
+                }
+                let mut preview = Vec::new();
+                for &(id, _) in &offer.fields[0].options {
+                    let c = id as usize;
+                    let deed = deed(c).unwrap();
+                    if offer.id == "build" {
+                        let mut trial = self.clone();
+                        trial.lots[c].costs.push(deed.building());
+                        preview.push(json!([
+                            c,
+                            deed.building(),
+                            self.rent(c, false),
+                            trial.rent(c, false),
+                            trial.buildings(c).1 > 0
+                        ]));
+                    } else {
+                        preview.push(json!([c, deed.mortgage()]));
+                    }
+                }
+                private[offer.id] = Value::Array(preview);
+            }
+        }
+        let panel = |id: &str| {
             item(StageComponent::NamedSandboxPanel {
-                panel_id: "board".into(),
+                panel_id: id.into(),
             })
-            .height(auto()),
-        )];
+            .key(id)
+        };
+        let mut details = Vec::new();
+        if matches!(self.stage, Stage::Auction(_)) {
+            details.push(panel("auction"));
+        }
+        details.push(panel("ownership"));
+        let mut panels = vec![panel("board").width(fr(3)).min_width(880).height(auto())];
+        panels.push(
+            row(details
+                .into_iter()
+                .map(|node| node.width(fr(1)).min_width(280)))
+            .collapse(Collapse::Wrap)
+            .gap(GapToken::Md)
+            .key("property")
+            .width(fr(1))
+            .min_width(280)
+            .max_width(380),
+        );
+        let mut ui = vec![layout(row(panels))];
         let mut entries = vec![];
         if let Some(n) = private["cash"].as_i64() {
             entries.push(SecretEntry {
@@ -381,4 +439,110 @@ pub(crate) fn print_reference() -> Value {
             })
             .collect::<Vec<_>>()
     )
+}
+
+impl Board {
+    /// 只提供本席当前报告，跨席标识、旧游标和未知资源一律返回空页。
+    pub(crate) fn report(&self, v: &ViewerContext, query: AgentQuery) -> Option<AgentQueryResult> {
+        if v.access != ViewerAccess::Player {
+            return None;
+        }
+        let p = self.mine(v)?;
+        let key = "portfolio";
+        let id = format!("{key}-{p}");
+        let title = "资产与现金周转";
+        Some(match query {
+            AgentQuery::Describe => AgentQueryResult::Description {
+                resources: vec![ResourceDescriptor {
+                    key: key.into(),
+                    label: title.into(),
+                    description: "本席地契、建筑回售金额、抵押状态和可办理的银行业务".into(),
+                }],
+            },
+            AgentQuery::List {
+                resource,
+                cursor,
+                limit,
+            } => AgentQueryResult::List {
+                items: if resource == key && cursor.is_none() && limit > 0 {
+                    vec![ResourceSummary {
+                        id,
+                        title: title.into(),
+                        summary: "本席地契、建筑回售金额、抵押状态和可办理的银行业务".into(),
+                    }]
+                } else {
+                    vec![]
+                },
+                next: None,
+            },
+            AgentQuery::Get {
+                resource,
+                id: requested,
+                cursor,
+                limit,
+            } => AgentQueryResult::Detail {
+                items: if resource == key && requested == id && cursor.is_none() && limit > 0 {
+                    let content = self.report_text(p);
+                    vec![ResourceChunk {
+                        id,
+                        title: title.into(),
+                        content,
+                    }]
+                } else {
+                    vec![]
+                },
+                next: None,
+            },
+        })
+    }
+
+    fn report_text(&self, p: usize) -> String {
+        let mut rows = vec![format!(
+            "可用现金 {} 元，终局口径总资产 {} 元。",
+            self.people[p].cash,
+            self.worth(p, false)
+        )];
+        for (c, lot) in self
+            .lots
+            .iter()
+            .enumerate()
+            .filter(|(_, l)| l.owner == Some(p))
+        {
+            let sale: Money = lot.costs.iter().map(|n| n / 2).sum();
+            let (houses, hotels) = self.buildings(c);
+            rows.push(format!(
+                "{}：{} 房 {} 旅馆，建筑回售合计 {}，{}，抵押面值 {}",
+                NAMES[c],
+                houses,
+                hotels,
+                sale,
+                if lot.mortgaged {
+                    "已抵押"
+                } else {
+                    "未抵押"
+                },
+                deed(c).unwrap().mortgage()
+            ));
+        }
+        if self.actor() == Some(p) {
+            for o in self
+                .offers()
+                .iter()
+                .filter(|o| matches!(o.id, "build" | "mortgage" | "sell"))
+            {
+                if let Some(f) = o.fields.first() {
+                    rows.push(format!(
+                        "{}：{}",
+                        o.label,
+                        f.options
+                            .iter()
+                            .map(|x| x.1.as_str())
+                            .collect::<Vec<_>>()
+                            .join("、")
+                    ));
+                }
+            }
+        }
+        rows.join("\n")
+    }
 }

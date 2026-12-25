@@ -237,7 +237,6 @@ function render(actionsChanged) {
   $('round').textContent=(frame.phase==='setup'?'':pub.mode+' · ')+'第 '+frame.round_num+' 轮'
   $('prompt').textContent=pub.prompt;$('summary').textContent=pub.summary
   renderDice(pub.dice)
-  renderSupply(pub)
   $('route').hidden = !(pub.route?.length > 1)
   $('route').textContent = (pub.route || []).map(i => spaces[i].name).join(' → ')
   drawBoard();renderSeats();renderInspector()

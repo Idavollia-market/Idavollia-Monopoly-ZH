@@ -152,6 +152,12 @@ fn declining_buyer_can_win_and_double_rent_uses_landed_deed() {
     b.stage = Stage::Buy(5);
     b.todo.push_back(Task::AfterRoll { extra: false });
     act(&mut b, "auction", json!({}));
+    let view = b.view(watcher("public", ViewerAccess::Spectator));
+    let ui = serde_json::to_value(&view.ui_directives).unwrap();
+    let side = &ui[0]["root"]["children"][1]["children"];
+    assert_eq!(side.as_array().unwrap().len(), 2);
+    assert_eq!(side[0]["content"]["panel_id"], "auction");
+    assert_eq!(side[1]["content"]["panel_id"], "ownership");
     act(&mut b, "bid", json!({"price":42}));
     assert!(!allowed(&b, "bid", json!({"price":42})));
     assert!(!allowed(&b, "bid", json!({"price":999999})));
@@ -180,10 +186,14 @@ fn houses_are_even_hotel_returns_houses_and_short_game_uses_three() {
         assert!(!b.can_build(0, 1));
         b.lots[3].mortgaged = false;
         for _ in 0..limit {
+            let view = b.view(watcher("p1", ViewerAccess::Player));
+            assert_eq!(view.private_state["build"][0][4], false);
             act(&mut b, "build", json!({"asset":1}));
             assert!(!allowed(&b, "build", json!({"asset":1})));
             act(&mut b, "build", json!({"asset":3}));
         }
+        let view = b.view(watcher("p1", ViewerAccess::Player));
+        assert_eq!(view.private_state["build"][0][4], true);
         act(&mut b, "build", json!({"asset":1}));
         assert_eq!(b.stock(), (32 - limit, 11));
         assert_eq!(b.rent(1, false), 250);
@@ -449,25 +459,12 @@ fn opening_has_one_board_and_rolls_immediately() {
     assert_eq!(view.allowed_actions[0].action_type, "roll");
     assert!(matches!(
         view.ui_directives.as_slice(),
-        [
-            UiDirective::Layout {
-                root: LayoutNode::Item {
-                    content: StageComponent::NamedSandboxPanel { panel_id },
-                    ..
-                }
-            },
-            UiDirective::SecretDrawer { .. }
-        ] if panel_id == "board"
+        [UiDirective::Layout { .. }, UiDirective::SecretDrawer { .. }]
     ));
     let observer = b.view(watcher("public", ViewerAccess::Spectator));
     assert!(matches!(
         observer.ui_directives.as_slice(),
-        [UiDirective::Layout {
-            root: LayoutNode::Item {
-                content: StageComponent::NamedSandboxPanel { panel_id },
-                ..
-            }
-        }] if panel_id == "board"
+        [UiDirective::Layout { .. }]
     ));
 }
 
@@ -494,16 +491,12 @@ fn single_board_keeps_actions_and_private_drawer_without_table() {
         let directives = serde_json::to_value(&v.ui_directives).unwrap();
         let items = directives.as_array().unwrap();
         assert_eq!(
-            items[0],
-            json!({
-                "component": "layout",
-                "root": {
-                    "kind": "item",
-                    "height": "auto",
-                    "content": {"component": "sandbox_panel", "panel_id": "board"}
-                }
-            })
+            items[0]["root"]["children"][0]["content"],
+            json!({"component":"sandbox_panel","panel_id":"board"})
         );
+        let side = &items[0]["root"]["children"][1]["children"];
+        assert_eq!(side.as_array().unwrap().len(), 1);
+        assert_eq!(side[0]["content"]["panel_id"], "ownership");
         let mut expected = vec!["layout"];
         if id == "p2" {
             assert!(v.allowed_actions.iter().any(|a| a.action_type == "decline"));
@@ -531,12 +524,6 @@ fn single_board_keeps_actions_and_private_drawer_without_table() {
 #[test]
 fn schema_1_3_layout_tree_holds_across_phases_and_endgame() {
     let mut b = fresh(2);
-    let expected_layout = layout(
-        item(StageComponent::NamedSandboxPanel {
-            panel_id: "board".into(),
-        })
-        .height(auto()),
-    );
     for stage in [
         Stage::Roll,
         Stage::Buy(1),
@@ -551,11 +538,16 @@ fn schema_1_3_layout_tree_holds_across_phases_and_endgame() {
             ("gm", ViewerAccess::GameMaster, true),
         ] {
             let v = b.view(watcher(id, access));
-            assert_eq!(v.ui_directives[0], expected_layout);
+            let ui = serde_json::to_value(&v.ui_directives[0]).unwrap();
+            let children = &ui["root"]["children"];
+            assert_eq!(ui["component"], "layout");
+            assert_eq!(children[0]["content"]["panel_id"], "board");
+            assert_eq!(children[0]["height"], "auto");
             assert_eq!(
-                v.ui_directives.len(),
-                if has_drawer { 2 } else { 1 }
+                children[1]["children"][0]["content"]["panel_id"],
+                "ownership"
             );
+            assert_eq!(v.ui_directives.len(), if has_drawer { 2 } else { 1 });
             if has_drawer {
                 assert!(matches!(
                     v.ui_directives[1],
@@ -565,6 +557,7 @@ fn schema_1_3_layout_tree_holds_across_phases_and_endgame() {
         }
     }
 }
+
 #[test]
 fn holdings_follow_their_owner_across_turns_and_update_after_using_a_pass() {
     let mut b = fresh(3);
@@ -925,4 +918,47 @@ fn counteroffers_swap_roles_without_changing_the_turn_or_leaking_terms() {
     assert_eq!(b.lots[6].owner, Some(0));
     assert_eq!(b.lots[8].owner, Some(1));
     assert_eq!((b.people[0].cash, b.people[1].cash), (1350, 1650));
+}
+
+#[test]
+fn balance_and_loan_previews_are_private_and_match_settlement() {
+    let mut b = fresh(2);
+    let mine = watcher("p1", ViewerAccess::Player);
+    let other = watcher("p2", ViewerAccess::Player);
+    b.people[0].pos = 39;
+    pair_roll(&mut b, [1, 1]);
+    let before = b.view(mine.clone());
+    assert!(
+        b.view(other.clone())
+            .private_state
+            .get("purchase_balance")
+            .is_none()
+    );
+    act(&mut b, "buy", json!({}));
+    assert_eq!(before.private_state["purchase_balance"], b.people[0].cash);
+    b.stage = Stage::Roll;
+    b.lots[3].owner = Some(0);
+    let preview = b.view(mine.clone());
+    let option = preview.private_state["build"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v[0] == 1)
+        .unwrap();
+    assert_eq!(option[2], b.rent(1, false));
+    assert!(b.view(other.clone()).private_state.get("build").is_none());
+    act(&mut b, "build", json!({"asset":1}));
+    assert_eq!(option[3], b.rent(1, false));
+    let get = AgentQuery::Get {
+        resource: "portfolio".into(),
+        id: "portfolio-0".into(),
+        cursor: None,
+        limit: 1,
+    };
+    assert!(
+        matches!(b.report(&other, get.clone()), Some(AgentQueryResult::Detail{items,..}) if items.is_empty())
+    );
+    assert!(
+        matches!(b.report(&mine, get), Some(AgentQueryResult::Detail{items,..}) if items.len()==1)
+    );
 }
